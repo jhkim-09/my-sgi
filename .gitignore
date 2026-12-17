@@ -1,0 +1,27 @@
+# 개인 기록·백업 파일 (각자 기기에만 보관)
+*_백업_*.json
+*backup*.json
+학회활동_*.xlsx
+*.xlsx
+*.csv
+
+# 수집한 어서 자료 등 저작권이 있는 원문 (공개 저장소에 올리지 않음)
+gosho*.json
+data/
+
+# 키·비밀 정보
+.env
+.env.*
+*.key
+secrets*
+config.local.*
+
+# 개발 도구·운영체제 파일
+node_modules/
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.log
+*.zip
