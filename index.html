@@ -13,7 +13,7 @@
 :root{color-scheme:light dark;
 --bg:light-dark(#f6f7fb,#0f1220);--card:light-dark(#fff,#181c2e);--ink:light-dark(#171a26,#eef0f8);--mute:light-dark(#5d6375,#a3a9bd);
 --line:light-dark(#e2e5ef,#2a3048);--main:#1d43c8;--main2:light-dark(#e8edff,#1c2650);--acc:#ff6a4d;--warn:light-dark(#fff4d6,#3a3112);
---c0:#1d43c8;--c1:#0f8b6f;--c2:#c2410c;--c3:#9333ea;--c4:#db2777;--c5:#0369a1;--c6:#6b7280;--c7:#a16207}
+--c0:#1d43c8;--c1:#0f8b6f;--c2:#c2410c;--c3:#9333ea;--c4:#db2777;--c5:#0369a1;--c6:#6b7280;--c7:#a16207;--c8:#0e7490}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -135,14 +135,16 @@ dialog::backdrop{background:rgba(10,12,25,.55)}
 /* ===== 기본 설정 (설정 화면에서 바꿀 수 있는 목록들) ===== */
 const DEFAULT_CFG={
   actTypes:['가정방문','개인대화','대면활동','엽서활동','칸나활동','회합참석'],
-  meetTypes:['남자부 행사','4부 행사','좌담회','보성회','출동일정','협의일정','기타'],
+  meetTypes:['남자부 행사','4부 행사','좌담회','보성회','권창제회','창청스','출동일정','협의일정','기타'],
+  positions:['회우','회원','그룹장','지구리더','지부남자부장','지역남자부장'],
+  cfgVersion:2,
   groups:['화랑반','용두지부','태양지부','청량지부','제기지부'],
   results:['예정','참석','불참','완료'],
   goshoKinds:['어서','스피치','서적'],
-  rules:[{kw:'남자부',type:'남자부 행사'},{kw:'4부',type:'4부 행사'},{kw:'좌담회',type:'좌담회'},{kw:'보성회',type:'보성회'},{kw:'출동',type:'출동일정'},{kw:'협의',type:'협의일정'}],
+  rules:[{kw:'남자부',type:'남자부 행사'},{kw:'4부',type:'4부 행사'},{kw:'좌담회',type:'좌담회'},{kw:'보성회',type:'보성회'},{kw:'권창제',type:'권창제회'},{kw:'창청스',type:'창청스'},{kw:'출동',type:'출동일정'},{kw:'협의',type:'협의일정'}],
   threshold:70
 };
-const COLORS=['var(--c0)','var(--c1)','var(--c2)','var(--c3)','var(--c4)','var(--c5)','var(--c6)','var(--c7)'];
+const COLORS=['var(--c0)','var(--c1)','var(--c2)','var(--c3)','var(--c4)','var(--c5)','var(--c8)','var(--c7)','var(--c6)'];
 
 /* ===== 메뉴(모듈) 정의: 입력칸은 여기 목록만 고치면 화면·내보내기·중복검사에 함께 반영됩니다 ===== */
 const MODULES={
@@ -227,7 +229,7 @@ const STORES=['activities','schedules','people','gosho','blobs','meta'];
 const idb=new Promise((res,rej)=>{const r=indexedDB.open('hakhoe-note',1);
   r.onupgradeneeded=()=>{for(const n of STORES)if(!r.result.objectStoreNames.contains(n))r.result.createObjectStore(n,{keyPath:'id'})};
   r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
-async function tx(store,mode,fn){const d=await idb;return new Promise((res,rej)=>{const t=d.transaction(store,mode);const st=t.objectStore(store);const out=fn(st);t.oncomplete=()=>res(out?.result??out);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})}
+async function tx(store,mode,fn){const d=await idb;return new Promise((res,rej)=>{const t=d.transaction(store,mode);const st=t.objectStore(store);const out=fn(st);t.oncomplete=()=>res(out&&out.readyState!==undefined?out.result:out);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})}
 const L={
   all:store=>tx(store,'readonly',st=>st.getAll()),
   get:(store,id)=>tx(store,'readonly',st=>st.get(id)),
@@ -313,7 +315,7 @@ async function put(col,rec){
   return rec}
 /* 삭제는 "지운 표시"로 남겨 두어 동기화 때 다른 기기에도 반영되게 합니다 */
 async function del(col,id){const t={id,deleted:true,updatedAt:Date.now()};S[col].set(id,t);render();try{await L.put(col,t)}catch(e){toast('삭제하지 못했어요')}}
-async function saveCfg(){try{await L.put('meta',{id:'config',...S.cfg,updatedAt:Date.now()})}catch(e){toast('설정을 저장하지 못했어요')}}
+async function saveCfg(){S.cfgAt=Date.now();try{await L.put('meta',{id:'config',...S.cfg,updatedAt:S.cfgAt})}catch(e){toast('설정을 저장하지 못했어요')}}
 async function saveAi(){try{await L.put('meta',{id:'ai',...S.ai})}catch(e){}}
 
 /* ===== 중복·유사 검사 ===== */
@@ -683,7 +685,7 @@ function bindPeople(){$('#pq').oninput=e=>{S.pq=e.target.value;rerenderKeep('#pq
   $('#pEx').onclick=()=>exportXlsx('사람명부',[['사람명부',rowsOf('people',arr(S.people).sort((a,b)=>(a.group||'').localeCompare(b.group||'')||a.name.localeCompare(b.name,'ko')))]])}
 
 /* ===== 화면: 설정 ===== */
-const LISTS=[['actTypes','활동 종류'],['meetTypes','회합종류'],['groups','소속'],['results','참석 여부'],['goshoKinds','자료 종류']];
+const LISTS=[['actTypes','활동 종류'],['meetTypes','회합종류'],['groups','소속'],['results','참석 여부'],['goshoKinds','자료 종류'],['positions','역직']];
 function viewSettings(){
   return`<h2>설정</h2><div class="grid2"><section>${LISTS.map(([k,l])=>`<div class="card" style="margin-bottom:12px"><strong>${esc(l)}</strong><div class="listed">${S.cfg[k].map((v,i)=>`<span class="chip">${k==='meetTypes'?`<span class="dot" style="background:${typeColor(v)}"></span>`:''}${esc(v)}<button data-rm="${k}" data-i="${i}" aria-label="${esc(v)} 빼기">×</button></span>`).join('')}</div>
   <div class="bar" style="margin:0"><input class="grow" id="add_${k}" placeholder="새 항목"><button class="btn sm" data-add="${k}">추가</button></div></div>`).join('')}
@@ -700,7 +702,12 @@ function viewSettings(){
   <label class="f"><span>API 키</span><input id="aiK" type="password" autocomplete="off" placeholder="키를 붙여넣기"></label>
   <p class="note" id="aiHelp">Gemini 키는 aistudio.google.com 에서 무료로 받을 수 있어요.</p>
   <div class="bar"><button class="btn pri" id="aiTest">연결 확인</button></div><div id="aiModels"></div><p class="note" id="aiMsg"></p>`}</div>
-  <div class="card" style="margin-bottom:12px"><strong>구글 드라이브 동기화</strong><p class="note">준비 중이에요. 그전까지는 아래 백업 파일로 기기 사이에 옮길 수 있어요.</p></div>
+  <div class="card" style="margin-bottom:12px"><strong>구글 드라이브 동기화</strong>
+  <p class="note">내 구글 드라이브의 앱 전용 숨김 공간에 기록과 사진을 맞춰 둬요. 다른 드라이브 파일은 건드리지 않아요.${S.lastSync?` 마지막 동기화: ${esc(new Date(S.lastSync).toLocaleString('ko-KR'))}`:''}</p>
+  <button class="btn pri" id="syncGo">지금 동기화</button></div>
+  <div class="card" style="margin-bottom:12px"><strong>PIN 잠금</strong>
+  <p class="note">${S.pin?'설정됨. 앱을 열 때와 동기화할 때 PIN을 물어요.':'앱을 열 때와 동기화할 때 4~8자리 숫자를 묻게 할 수 있어요.'}</p>
+  <div class="bar" style="margin:0"><input id="pinNew" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" placeholder="새 PIN (4~8자리 숫자)" style="flex:1 1 160px"><button class="btn sm" id="pinSet">${S.pin?'PIN 바꾸기':'PIN 설정'}</button>${S.pin?'<button class="btn sm" id="pinOff">PIN 끄기</button>':''}</div><p class="note" id="pinMsg"></p></div>
   <div class="card" style="margin-bottom:12px"><strong>내보내기</strong><p class="note">활동·일정(회합종류별 시트 포함)·사람 명부를 엑셀 파일 하나로 받아요.</p><button class="btn pri" id="exAll">전체 엑셀로 내보내기</button></div>
   <div class="card"><strong>백업과 복원</strong><p class="note">모든 기록을 파일 하나(JSON)로 받아 두고, 필요할 때 다시 불러올 수 있어요. 사진은 이 기기에 남아 있고, 파일에는 사진 위치만 담겨요.</p>
   <div class="bar"><button class="btn" id="bk">백업 파일 받기</button><label class="btn" style="display:inline-flex;align-items:center">백업 불러오기<input type="file" id="rs" accept=".json,application/json" hidden></label></div><p class="note" id="rsMsg"></p></div></section></div>`}
@@ -720,6 +727,10 @@ function bindSettings(){
         $('#aiMsg').textContent='키가 확인됐어요. 모델을 고르고 연결하세요. (기본으로 가장 가볍고 저렴한 모델을 골라 뒀어요)';
         $('#aiSave').onclick=async()=>{S.ai={provider:p,key:k,model:$('#aiM').value};await saveAi();toast('AI를 연결했어요');render()}}
       catch(e){$('#aiMsg').textContent=navigator.onLine?'키를 확인하지 못했어요: '+(e.message||''):'인터넷에 연결된 상태에서 확인해 주세요'}}}
+  $('#syncGo').onclick=()=>runSync();
+  $('#pinSet').onclick=async()=>{const v=$('#pinNew').value.trim();if(!/^\d{4,8}$/.test(v)){$('#pinMsg').textContent='4~8자리 숫자로 넣어 주세요';return}
+    if(S.pin&&!(await askPin('지금 PIN을 넣어 주세요')))return;await setPin(v);toast('PIN을 설정했어요');render()};
+  if($('#pinOff'))$('#pinOff').onclick=async()=>{if(!(await askPin('지금 PIN을 넣어 주세요')))return;S.pin=null;await L.del('meta','pin');toast('PIN 잠금을 껐어요');render()};
   let tmr;$('#th').oninput=e=>{S.cfg.threshold=+e.target.value;$('#thV').textContent=e.target.value+'%';clearTimeout(tmr);tmr=setTimeout(saveCfg,600)};
   $('#exAll').onclick=()=>{const all=arr(S.schedules).sort((a,b)=>(a.date+(a.start||'')).localeCompare(b.date+(b.start||'')));
     const sh=[['활동기록',rowsOf('activities',arr(S.activities).sort(byDateDesc))],['일정 전체',rowsOf('schedules',all)]];
@@ -734,6 +745,84 @@ function bindSettings(){
       for(const col of['people','activities','schedules','gosho'])for(const r of d[col]||[]){if(!S[col])continue;if(r&&typeof r.id==='string'&&/^[\w\-.~:@+]+$/.test(r.id)){await put(col,r);n++}}
       $('#rsMsg').textContent=`${n}건을 불러왔어요 (같은 기록은 백업 내용으로 덮어씀)`;render()}
     catch(err){$('#rsMsg').textContent='백업 파일을 읽지 못했어요'}}}
+
+
+/* ===== PIN 잠금: 앱을 열 때·동기화할 때 확인 ===== */
+async function sha(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+async function setPin(v){const salt=uid();S.pin={id:'pin',salt,hash:await sha(salt+v)};await L.put('meta',S.pin)}
+async function checkPin(v){return S.pin&&(await sha(S.pin.salt+v))===S.pin.hash}
+function askPin(title,lockScreen){return new Promise(res=>{const dlg=$('#dlg');
+  dlg.innerHTML=`<div class="dlg"><header><h4>${esc(title)}</h4>${lockScreen?'':'<button class="btn ghost" id="xClose">취소</button>'}</header>
+  <div class="body"><input id="pinIn" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off" style="font-size:24px;letter-spacing:8px;text-align:center"><p class="note" id="pinErr"></p>
+  <p><button class="btn ghost sm" id="pinForgot">PIN을 잊었어요</button></p></div>
+  <footer><button class="btn pri" id="pinOk">확인</button></footer></div>`;
+  let tries=0;
+  const ok=async()=>{if(await checkPin($('#pinIn').value)){dlg.close();res(true)}else{tries++;$('#pinErr').textContent='PIN이 맞지 않아요';$('#pinIn').value='';if(tries>=5){$('#pinOk').disabled=true;$('#pinErr').textContent='여러 번 틀렸어요. 30초 뒤에 다시 해 주세요';setTimeout(()=>{$('#pinOk').disabled=false;tries=0},30000)}}};
+  $('#pinOk').onclick=ok;$('#pinIn').onkeydown=e=>{if(e.key==='Enter')ok()};
+  if($('#xClose'))$('#xClose').onclick=()=>{dlg.close();res(false)};
+  dlg.oncancel=e=>{if(lockScreen)e.preventDefault();else res(false)};
+  $('#pinForgot').onclick=()=>{const b=$('#pinForgot');if(!b.dataset.sure){b.dataset.sure=1;b.textContent='이 기기의 모든 기록을 지우고 PIN을 없앱니다. 한 번 더 누르면 실행 (구글 드라이브에 동기화해 둔 기록은 다시 받을 수 있어요)';return}
+    resetAll()};
+  dlg.showModal();setTimeout(()=>$('#pinIn')?.focus(),50)})}
+async function resetAll(){const d=await idb;d.close();await new Promise(r=>{const q=indexedDB.deleteDatabase('hakhoe-note');q.onsuccess=q.onerror=q.onblocked=()=>r()});location.reload()}
+
+/* ===== 구글 드라이브 동기화 ===== */
+const GCLIENT='939418873293-uao4hhkmi5i3av4ti46iravnt301b80m.apps.googleusercontent.com';
+const GSCOPE='https://www.googleapis.com/auth/drive.appdata';
+const SYNC_FILE='hakhoe-note-sync.json';
+let gisP=null,gToken=null,gTokenExp=0;
+function loadGis(){if(window.google?.accounts?.oauth2)return Promise.resolve(window.google);return gisP||(gisP=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=()=>res(window.google);s.onerror=()=>{gisP=null;rej(new Error('구글 로그인 도구를 불러오지 못했어요'))};document.head.append(s)}))}
+async function getToken(){if(gToken&&Date.now()<gTokenExp-60000)return gToken;const g=await loadGis();
+  return new Promise((res,rej)=>{const c=g.accounts.oauth2.initTokenClient({client_id:GCLIENT,scope:GSCOPE,
+    callback:r=>{if(r.error){rej(new Error(r.error==='access_denied'?'구글 로그인을 허용하지 않았어요':r.error));return}gToken=r.access_token;gTokenExp=Date.now()+(+r.expires_in||3600)*1000;res(gToken)},
+    error_callback:e=>rej(new Error(e?.type==='popup_closed'?'로그인 창이 닫혔어요':'구글 로그인에 실패했어요'))});c.requestAccessToken({prompt:''})})}
+async function gfetch(url,opt={}){const t=await getToken();const r=await fetch(url,{...opt,headers:{...(opt.headers||{}),Authorization:'Bearer '+t}});
+  if(!r.ok){let m='';try{m=(await r.json()).error?.message||''}catch(e){}throw new Error(`드라이브 오류 (${r.status}) ${m}`)}return r}
+async function gList(q){let out=[],pt='';do{const r=await gfetch(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&pageSize=1000&fields=nextPageToken,files(id,name,modifiedTime)&q=${encodeURIComponent(q)}${pt?'&pageToken='+pt:''}`);const j=await r.json();out=out.concat(j.files||[]);pt=j.nextPageToken||''}while(pt);return out}
+async function gUpload(name,blob,existingId){
+  if(existingId)return gfetch(`https://www.googleapis.com/upload/drive/v3/files/${existingId}?uploadType=media`,{method:'PATCH',body:blob});
+  const fd=new FormData();fd.append('metadata',new Blob([JSON.stringify({name,parents:['appDataFolder']})],{type:'application/json'}));fd.append('file',blob);
+  return gfetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',{method:'POST',body:fd})}
+const SYNC_COLS=['activities','schedules','people','gosho'];
+function mergeCol(loc,rem){/* 같은 기록은 더 나중에 고친 쪽, 한쪽에만 있으면 그대로 */
+  const out=new Map(loc);let got=0;for(const r of rem){const l=out.get(r.id);if(!l||(r.updatedAt||0)>(l.updatedAt||0)){out.set(r.id,r);got++}}return{out,got}}
+function findConflicts(locMap,remArr){const remIds=new Set(remArr.map(r=>r.id));const res=[];
+  const locOnly=c=>[...locMap[c].values()].filter(r=>!r.deleted&&!remIds.has(r.id));
+  const remOnly=c=>remArr.filter(r=>r._c===c&&!r.deleted&&!locMap[c].has(r.id));
+  for(const a of locOnly('schedules'))for(const b of remOnly('schedules'))if(a.date&&a.date===b.date&&(a.start||'')===(b.start||'')&&a.start)res.push({kind:'일정',text:`${fmtD(a.date)} ${a.start}: 이 기기 "${a.title}" / 다른 기기 "${b.title}"`});
+  for(const a of locOnly('activities'))for(const b of remOnly('activities')){const same=(a.people||[]).filter(p=>(b.people||[]).includes(p));if(a.date&&a.date===b.date&&same.length)res.push({kind:'활동',text:`${fmtD(a.date)} ${peopleNames(same)}: 양쪽 기기에 각각 활동 기록이 있어요`})}
+  return res}
+let syncing=false;
+async function runSync(){if(syncing)return;if(!navigator.onLine){toast('인터넷에 연결된 상태에서 동기화할 수 있어요');return}
+  if(S.pin&&!(await askPin('동기화하려면 PIN을 넣어 주세요')))return;
+  syncing=true;const dlg=$('#dlg');
+  dlg.innerHTML=`<div class="dlg"><header><h4>구글 드라이브 동기화</h4></header><div class="body"><p id="syMsg">구글 로그인 중…</p><div id="syOut"></div></div><footer><button class="btn pri" id="syClose" disabled>닫기</button></footer></div>`;
+  dlg.oncancel=e=>e.preventDefault();dlg.showModal();const say=t=>{$('#syMsg').textContent=t};
+  try{
+    await getToken();say('드라이브의 기록을 확인하는 중…');
+    const files=await gList(`name='${SYNC_FILE}'`);const main=files[0];
+    let remote={};if(main){remote=await (await gfetch(`https://www.googleapis.com/drive/v3/files/${main.id}?alt=media`)).json()}
+    const remArr=[];for(const c of SYNC_COLS)for(const r of remote[c]||[])if(r&&typeof r.id==='string')remArr.push({...r,_c:c});
+    const conflicts=findConflicts(S,remArr);
+    let got=0;
+    for(const c of SYNC_COLS){const m=mergeCol(S[c],(remote[c]||[]).filter(r=>r&&typeof r.id==='string'));got+=m.got;const changed=[...m.out.values()].filter(r=>S[c].get(r.id)!==r);S[c]=m.out;if(changed.length)await L.putMany(c,changed)}
+    if(remote.config&&(remote.configAt||0)>(S.cfgAt||0)){const{id,updatedAt,...c}=remote.config;S.cfg={...DEFAULT_CFG,...c};S.cfgAt=remote.configAt;await L.put('meta',{id:'config',...S.cfg,updatedAt:S.cfgAt})}
+    /* 사진 */
+    say('사진을 맞추는 중…');
+    const need=new Set();for(const c of SYNC_COLS)for(const r of S[c].values())for(const id of r.photos||[])need.add(id);
+    const remPh=new Map((await gList(`name contains 'photo-'`)).map(f=>[f.name.replace(/^photo-/,''),f.id]));
+    let up=0,down=0;
+    for(const id of need){const local=await L.get('blobs',id);
+      if(local&&!remPh.has(id)){await gUpload('photo-'+id,local.blob);up++;say(`사진 올리는 중… ${up}장`)}
+      else if(!local&&remPh.has(id)){const b=await (await gfetch(`https://www.googleapis.com/drive/v3/files/${remPh.get(id)}?alt=media`)).blob();await L.put('blobs',{id,blob:b,type:b.type||'image/jpeg',createdAt:Date.now()});down++;say(`사진 받는 중… ${down}장`)}}
+    say('드라이브에 저장하는 중…');
+    const payload={app:'학회 활동 노트',version:2,savedAt:Date.now(),config:S.cfg,configAt:S.cfgAt||0};for(const c of SYNC_COLS)payload[c]=[...S[c].values()];
+    await gUpload(SYNC_FILE,new Blob([JSON.stringify(payload)],{type:'application/json'}),main?.id);
+    S.lastSync=Date.now();await L.put('meta',{id:'sync',at:S.lastSync});
+    say('동기화를 마쳤어요.');
+    $('#syOut').innerHTML=`<p>다른 기기에서 받은 기록 ${got}건 · 사진 올림 ${up}장 · 받음 ${down}장</p>${conflicts.length?`<div class="warnbox"><b>확인이 필요한 항목 ${conflicts.length}건</b><br>두 기록 모두 남겨 두었어요. 필요하면 직접 고치거나 지워 주세요.<ul style="margin:6px 0 0;padding-left:18px">${conflicts.map(c=>`<li>[${esc(c.kind)}] ${esc(c.text)}</li>`).join('')}</ul></div>`:'<p class="note">충돌하는 항목은 없어요.</p>'}`}
+  catch(e){say('동기화하지 못했어요: '+(e?.message||e));}
+  finally{syncing=false;$('#syClose').disabled=false;$('#syClose').onclick=()=>{dlg.close();render()}}}
 
 /* ===== 그리기 ===== */
 function curView(){const h=location.hash.slice(1);return VIEWS.find(v=>v.id===h)||VIEWS[0]}
@@ -756,10 +845,13 @@ render();
 (async()=>{
   try{
     for(const col of['activities','schedules','people','gosho']){S[col]=new Map((await L.all(col)).map(r=>[r.id,r]))}
-    const cfg=await L.get('meta','config');if(cfg){const{id,updatedAt,...c}=cfg;S.cfg={...DEFAULT_CFG,...c}}
+    const cfg=await L.get('meta','config');if(cfg){const{id,updatedAt,...c}=cfg;S.cfg={...DEFAULT_CFG,...c};S.cfgAt=updatedAt||0;
+      if((c.cfgVersion||1)<2){const mt=[...S.cfg.meetTypes];for(const t of['권창제회','창청스'])if(!mt.includes(t))mt.splice(Math.max(0,mt.indexOf('출동일정')),0,t);S.cfg.meetTypes=mt;S.cfg.rules=[...(S.cfg.rules||[]),{kw:'권창제',type:'권창제회'},{kw:'창청스',type:'창청스'}];S.cfg.cfgVersion=2;await saveCfg()}}
+    const pin=await L.get('meta','pin');S.pin=pin||null;const ls=await L.get('meta','sync');S.lastSync=ls?.at||0;
     const ai=await L.get('meta','ai');if(ai){const{id,...a}=ai;S.ai={...S.ai,...a}}
     if(navigator.storage?.persist)navigator.storage.persist().catch(()=>{});
   }catch(e){loadNote='이 브라우저에서는 기기 저장소를 쓸 수 없어요. 개인정보 보호(시크릿) 모드라면 일반 창에서 열어 주세요.'}
+  if(S.pin){$('#app').style.visibility='hidden';await askPin('PIN을 넣어 주세요',true);$('#app').style.visibility=''}
   render();
   if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
