@@ -1,0 +1,31 @@
+rules_version = '2';
+// 공용 어서·스피치 자료실 보안 규칙
+// - 로그인한 사람만 읽기
+// - 누구나 자기 이름으로 올리기
+// - 자기가 올린 구절만 고치기·지우기 (관리자는 전부)
+// 관리자: Firestore에 config/admins 문서를 만들고 emails 배열에 관리자 이메일을 넣어요.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isAdmin() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/config/admins)
+        && request.auth.token.email in get(/databases/$(database)/documents/config/admins).data.emails;
+    }
+    function validText(d) {
+      return d.text is string && d.text.size() > 0 && d.text.size() < 5000
+        && d.source is string && d.source.size() < 300;
+    }
+    match /config/{doc} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+    match /gosho/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.authorUid == request.auth.uid && validText(request.resource.data);
+      allow update: if signedIn() && (resource.data.authorUid == request.auth.uid || isAdmin())
+        && request.resource.data.authorUid == resource.data.authorUid && validText(request.resource.data);
+      allow delete: if signedIn() && (resource.data.authorUid == request.auth.uid || isAdmin());
+    }
+  }
+}

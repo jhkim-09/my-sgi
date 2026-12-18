@@ -146,7 +146,7 @@ dialog.small{width:min(380px,calc(100% - 40px))}
 <dialog id="dlg"></dialog>
 <script>
 {
-const APP_VERSION='2026.12.18-17';
+const APP_VERSION='2026.12.18-18';
 /* ===== 기본 설정 (설정 화면에서 바꿀 수 있는 목록들) ===== */
 const DEFAULT_CFG={
   actTypes:['가정방문','개인대화','대면활동','엽서활동','칸나활동','회합참석'],
@@ -249,7 +249,7 @@ const VIEWS=[
 /* ===== 상태 ===== */
 const S={activities:new Map(),schedules:new Map(),people:new Map(),gosho:new Map(),cfg:{...DEFAULT_CFG},loaded:{},
   f:{q:'',from:'',to:'',person:'',group:'',kind:'',photo:false,by:'date'},
-  sch:{tab:'전체',mode:'cal',month:null,q:''},pq:'',g:{q:'',kind:'전체',theme:''},ai:{provider:'',key:'',model:''}};
+  sch:{tab:'전체',mode:'cal',month:null,q:''},pq:'',g:{q:'',kind:'전체',theme:'',src:'mine'},shared:new Map(),sharedAt:0,ai:{provider:'',key:'',model:''}};
 
 /* ===== 기기 저장소 (IndexedDB): 인터넷 없이 폰·PC 안에 저장 ===== */
 const STORES=['activities','schedules','people','gosho','blobs','meta'];
@@ -410,14 +410,14 @@ function fieldHtml0(f,v){
   return`<label class="f">${lab}<input id="${id}" type="${f.t==='date'?'date':'text'}" value="${esc(v||'')}"></label>`}
 /* 시간은 5분 단위로 맞춤 */
 function r5(v){const m=/^(\d{1,2}):(\d{2})/.exec(v||'');if(!m)return v||'';let t=Math.round((+m[1]*60+ +m[2])/5)*5;if(t>=1440)t=1435;return`${pad(Math.floor(t/60))}:${pad(t%60)}`}
-function openForm(modKey,rec,afterSave){
+function openForm(modKey,rec,afterSave,opts={}){
   const m=MODULES[modKey],isNew=!rec?.id;rec={...(rec||{})};
-  const fs=m.fields;let people=[...(rec.people||[])],photos=[...(rec.photos||[])];
+  const fs=opts.shared?m.fields.filter(f=>!['photos','memo'].includes(f.k)):m.fields;let people=[...(rec.people||[])],photos=[...(rec.photos||[])];
   const dlg=$('#dlg');
   const shortF=fs.filter(f=>['date','time','select','text','year','tel'].includes(f.t)&&!['talk','next','nextDate','url','source','address'].includes(f.k));
-  dlg.innerHTML=`<div class="dlg"><header><h4>${esc(m.label)} ${isNew?'새로 쓰기':'고치기'}</h4><button class="btn ghost" id="xClose" aria-label="닫기">닫기</button></header>
+  dlg.innerHTML=`<div class="dlg"><header><h4>${opts.shared?'공용 자료실 ':''}${esc(m.label)} ${isNew?'새로 쓰기':'고치기'}</h4><button class="btn ghost" id="xClose" aria-label="닫기">닫기</button></header>
   <form class="body" id="frm"><div class="two">${shortF.map(f=>fieldHtml(f,rec[f.k])).join('')}</div>${fs.filter(f=>!shortF.includes(f)).map(f=>fieldHtml(f,rec[f.k])).join('')}<p class="note" id="frmErr"></p></form>
-  <footer>${!isNew?'<button class="btn" id="xDel" style="margin-right:auto;color:var(--acc)">삭제</button>':''}<button class="btn" id="xCancel">취소</button><button class="btn pri" id="xSave">저장</button></footer></div>`;
+  <footer>${!isNew&&!opts.shared?'<button class="btn" id="xDel" style="margin-right:auto;color:var(--acc)">삭제</button>':''}<button class="btn" id="xCancel">취소</button><button class="btn pri" id="xSave">저장</button></footer></div>`;
   const close=()=>dlg.close();
   $('#xClose').onclick=close;$('#xCancel').onclick=close;dlg.oncancel=null;
   if($('#xDel'))$('#xDel').onclick=async()=>{if($('#xDel').dataset.sure){close();await del(m.col,rec.id);toast('삭제했어요')}else{$('#xDel').dataset.sure=1;$('#xDel').textContent='한 번 더 누르면 삭제'}};
@@ -446,6 +446,7 @@ function openForm(modKey,rec,afterSave){
     const miss=fs.filter(f=>f.req&&(Array.isArray(out[f.k])?!out[f.k].length:!out[f.k])).map(f=>f.l);
     if(miss.length){$('#frmErr').textContent=`꼭 채워 주세요: ${miss.join(', ')}`;$('#frmErr').style.color='var(--acc)';return}
     close();
+    if(opts.save){await opts.save(out);return}
     try{const r=await saveWithCheck(modKey,out,isNew);if(r){toast('저장했어요');afterSave?.(r)}render()}catch(e){}};
   dlg.showModal()}
 
@@ -453,7 +454,8 @@ function openForm(modKey,rec,afterSave){
 function openDetail(modKey,rec){const m=MODULES[modKey],dlg=$('#dlg');
   dlg.innerHTML=`<div class="dlg"><header><h4>${esc(m.title(rec))}</h4><button class="btn ghost" id="xClose">닫기</button></header>
   <div class="body">${recDl(modKey,rec)}${(rec.photos||[]).length?`<div class="gallery" style="margin-top:12px">${rec.photos.map(id=>blobImg(id,'alt="첨부 사진"')).join('')}</div>`:''}</div>
-  <footer>${modKey==='schedules'&&batchOf(rec).length>1?`<button class="btn" id="xBatch" style="margin-right:auto;color:var(--acc)">같은 행사표 일정 ${batchOf(rec).length}건 모두 삭제</button>`:''}<button class="btn" id="xDel2" style="color:var(--acc)">삭제</button><button class="btn pri" id="xEdit">고치기</button></footer></div>`;
+  <footer>${modKey==='schedules'&&batchOf(rec).length>1?`<button class="btn" id="xBatch" style="margin-right:auto;color:var(--acc)">같은 행사표 일정 ${batchOf(rec).length}건 모두 삭제</button>`:''}${modKey==='gosho'&&fbOn()?'<button class="btn" id="xUp">공용에 올리기</button>':''}<button class="btn" id="xDel2" style="color:var(--acc)">삭제</button><button class="btn pri" id="xEdit">고치기</button></footer></div>`;
+  if($('#xUp'))$('#xUp').onclick=()=>{dlg.close();uploadToShared(rec)};
   $('#xClose').onclick=()=>dlg.close();$('#xEdit').onclick=()=>{dlg.close();openForm(modKey,rec)};
   bindDel('#xDel2',()=>{dlg.close();del(m.col,rec.id);toast('삭제했어요')});
   if($('#xBatch'))$('#xBatch').onclick=()=>askBatchDel(rec);
@@ -651,24 +653,28 @@ function reviewImport(rows,files,skipped=0){const dlg=$('#dlg');const ty=S.cfg.m
 
 
 /* ===== 화면: 어서·스피치 자료실 ===== */
-const gThemes=()=>[...new Set(arr(S.gosho).flatMap(g=>g.themes||[]))].sort((a,b)=>a.localeCompare(b,'ko'));
+const goshoPool=()=>S.g.src==='shared'?[...S.shared.values()]:arr(S.gosho);
+const gThemes=()=>[...new Set(goshoPool().flatMap(g=>g.themes||[]))].sort((a,b)=>a.localeCompare(b,'ko'));
 function filteredGosho(){const g=S.g,q=norm(g.q);
-  return arr(S.gosho).filter(x=>(g.kind==='전체'||x.kind===g.kind)&&(!g.theme||(x.themes||[]).includes(g.theme))&&(!q||norm([x.text,x.source,x.page,(x.themes||[]).join(' '),(x.keywords||[]).join(' '),x.useFor,x.memo].join(' ')).includes(q)))
+  return goshoPool().filter(x=>(g.kind==='전체'||x.kind===g.kind)&&(!g.theme||(x.themes||[]).includes(g.theme))&&(!q||norm([x.text,x.source,x.page,(x.themes||[]).join(' '),(x.keywords||[]).join(' '),x.useFor,x.memo].join(' ')).includes(q)))
     .sort((a,b)=>(a.source||'').localeCompare(b.source||'','ko')||(parseInt(a.page)||0)-(parseInt(b.page)||0))}
-function goshoCard(x,why){return`<button class="card act" data-gosho="${esc(x.id)}" style="grid-template-columns:minmax(0,1fr)"><div>
+function goshoCard(x,why){return`<button class="card act" ${x.authorUid?'data-sg':'data-gosho'}="${esc(x.id)}" style="grid-template-columns:minmax(0,1fr)"><div>
   ${why?`<div class="warnbox" style="margin-bottom:8px">${esc(why)}</div>`:''}
   <div style="white-space:pre-wrap">${esc(x.text||'')}</div>
   <div class="meta" style="margin-top:6px">${esc(x.kind||'')} · ${esc(MODULES.gosho.title(x))} ${(x.themes||[]).map(t=>`<span class="chip">${esc(t)}</span>`).join(' ')}</div>
   ${x.useFor?`<div class="meta">이런 때: ${esc(x.useFor)}</div>`:''}</div></button>`}
 function viewGosho(){const g=S.g,list=filteredGosho(),th=gThemes();const shown=list.slice(0,200);
+  const sh=g.src==='shared';
   return`<h2>어서·스피치 자료실</h2>
+  <div class="tabs" role="tablist"><button role="tab" data-gsrc="mine" class="${sh?'':'on'}" aria-selected="${!sh}">내 자료실 <span class="note">${arr(S.gosho).length}</span></button><button role="tab" data-gsrc="shared" class="${sh?'on':''}" aria-selected="${sh}">공용 자료실 <span class="note">${S.shared.size}</span></button></div>
+  ${sh?sharedBar():''}
   <div class="card" style="margin-bottom:14px"><strong>상황으로 찾기</strong><p class="note">예) 취업이 잘 안 돼서 힘들어하는 사람을 격려하고 싶을 때</p>
    <div class="bar" style="margin:0"><input class="grow" id="gAsk" placeholder="어떤 상황인가요?"><button class="btn acc" id="gAskGo">찾기</button></div>
    <p class="note" id="gAskMsg">${AI.on?`${esc(AI.label())}로 내 자료실 안에서 알맞은 구절을 골라 드려요.`:'AI가 연결되어 있지 않으면 비슷한 말이 들어간 구절을 찾아 드려요. 설정에서 AI를 연결하면 뜻으로 찾을 수 있어요.'}</p><div id="gAskOut"></div></div>
-  <div class="bar"><input class="grow" id="gq" placeholder="키워드 검색 (본문·출전·테마·메모)" value="${esc(g.q)}"><button class="btn pri" data-new="gosho">구절 추가</button><button class="btn acc" id="gImg">사진으로 추가</button><button class="btn" id="gPaste">여러 구절 붙여넣기</button><label class="btn" style="display:inline-flex;align-items:center">파일 불러오기<input type="file" id="gFile" accept=".json,.txt,application/json,text/plain" hidden></label><button class="btn" id="gEx">엑셀로 내보내기</button></div>
+  <div class="bar"><input class="grow" id="gq" placeholder="키워드 검색 (본문·출전·테마·메모)" value="${esc(g.q)}">${sh?(fbOn()?'<button class="btn pri" id="sgNew">공용에 구절 추가</button>':''):'<button class="btn pri" data-new="gosho">구절 추가</button><button class="btn acc" id="gImg">사진으로 추가</button><button class="btn" id="gPaste">여러 구절 붙여넣기</button><label class="btn" style="display:inline-flex;align-items:center">파일 불러오기<input type="file" id="gFile" accept=".json,.txt,application/json,text/plain" hidden></label>'}<button class="btn" id="gEx">엑셀로 내보내기</button></div>
   <div class="tabs">${['전체',...S.cfg.goshoKinds].map(k=>`<button data-gk="${esc(k)}" class="${k===g.kind?'on':''}">${esc(k)}</button>`).join('')}</div>
   ${th.length?`<div class="bar"><label style="flex:1 1 200px"><span class="note">테마</span><select id="gTh"><option value="">전체 테마</option>${th.map(t=>`<option ${t===g.theme?'selected':''}>${esc(t)}</option>`).join('')}</select></label><span class="note grow" style="text-align:right">${list.length}개</span></div>`:''}
-  ${S.gosho.size?(shown.length?`<div class="list">${shown.map(x=>goshoCard(x)).join('')}</div>${list.length>200?`<p class="note">앞의 200개만 보여요. 검색어로 좁혀 보세요.</p>`:''}`:'<div class="empty">조건에 맞는 구절이 없어요</div>'):'<div class="empty">자료실이 비어 있어요. "구절 추가"로 하나씩 넣거나, "여러 구절 붙여넣기"·"파일 불러오기"로 한꺼번에 넣을 수 있어요.</div>'}`}
+  ${goshoPool().length?(shown.length?`<div class="list">${shown.map(x=>goshoCard(x)).join('')}</div>${list.length>200?`<p class="note">앞의 200개만 보여요. 검색어로 좁혀 보세요.</p>`:''}`:'<div class="empty">조건에 맞는 구절이 없어요</div>'):(sh?`<div class="empty">${fbUser?'공용 자료실에 아직 구절이 없어요. 첫 구절을 올려 주세요':'로그인하고 받으면 공용 구절이 여기에 보여요'}</div>`:'<div class="empty">자료실이 비어 있어요. "구절 추가"로 하나씩 넣거나, "여러 구절 붙여넣기"·"파일 불러오기"로 한꺼번에 넣을 수 있어요.</div>')}`}
 /* 붙여넣은 글 해석: 구절 다음 줄에 (출전 189쪽) 형식, "# 테마" 줄로 테마 지정 */
 function parsePasted(txt,kind){const out=[];let theme='',buf=[];
   const cite=/^\(\s*(.+?)\s+(\d+)\s*쪽\s*\)$|^\(\s*(.+?)\s*\)$/;
@@ -753,7 +759,7 @@ async function importGoshoFile(f){try{const t=await f.text();let items;
     if(!items.length){toast('불러올 구절을 찾지 못했어요');return}
     const n=await saveMany('gosho',items);toast(`구절 ${n}개를 불러왔어요`);render()}catch(e){toast('파일을 읽지 못했어요')}}
 let askCtl=null;
-async function askGosho(){const q=$('#gAsk').value.trim();if(!q)return;const out=$('#gAskOut'),msg=$('#gAskMsg');const all=arr(S.gosho);
+async function askGosho(){const q=$('#gAsk').value.trim();if(!q)return;const out=$('#gAskOut'),msg=$('#gAskMsg');const all=goshoPool();
   if(!all.length){msg.textContent='자료실이 비어 있어요. 먼저 구절을 넣어 주세요';return}
   const qb=new Set();const nq=norm(q);for(let i=0;i<nq.length-1;i++)qb.add(nq.slice(i,i+2));
   const score=x=>{const t=norm([x.text,(x.themes||[]).join(' '),(x.keywords||[]).join(' '),x.useFor].join(' '));let c=0;for(const b of qb)if(t.includes(b))c++;return c};
@@ -768,15 +774,93 @@ async function askGosho(){const q=$('#gAsk').value.trim();if(!q)return;const out
     out.innerHTML=`<div class="list" style="margin-top:10px">${picks.map(p=>`<div>${goshoCard(p.x,p.why)}<button class="btn sm" data-usefor="${esc(p.x.id)}" style="margin-top:4px">이런 때로 저장</button></div>`).join('')}</div>`;
     bindCards(out);out.querySelectorAll('[data-usefor]').forEach(b=>b.onclick=async()=>{const x=S.gosho.get(b.dataset.usefor);if(!x)return;const uf=x.useFor?(x.useFor.includes(q)?x.useFor:x.useFor+' / '+q):q;await put('gosho',{...x,useFor:uf});b.textContent='저장했어요';b.disabled=true})}
   catch(e){msg.textContent=aiErr(e)}finally{$('#gAskGo').disabled=false}}
-function bindCards(root){root.querySelectorAll('[data-gosho]').forEach(b=>b.onclick=()=>openDetail('gosho',S.gosho.get(b.dataset.gosho)))}
+function bindCards(root){root.querySelectorAll('[data-gosho]').forEach(b=>b.onclick=()=>openDetail('gosho',S.gosho.get(b.dataset.gosho)));root.querySelectorAll('[data-sg]').forEach(b=>b.onclick=()=>openShared(S.shared.get(b.dataset.sg)))}
 function bindGosho(){const g=S.g;
   $('#gq').oninput=e=>{g.q=e.target.value;rerenderKeep('#gq')};
   document.querySelectorAll('[data-gk]').forEach(b=>b.onclick=()=>{g.kind=b.dataset.gk;render()});
   if($('#gTh'))$('#gTh').onchange=e=>{g.theme=e.target.value;render()};
-  $('#gPaste').onclick=openPaste;$('#gImg').onclick=openGoshoImage;$('#gFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)importGoshoFile(f)};
+  if($('#gPaste')){$('#gPaste').onclick=openPaste;$('#gImg').onclick=openGoshoImage;$('#gFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)importGoshoFile(f)}}
+  document.querySelectorAll('[data-gsrc]').forEach(b=>b.onclick=()=>{g.src=b.dataset.gsrc;g.theme='';render();
+    if(g.src==='shared'&&fbOn()&&fbUser&&navigator.onLine&&Date.now()-(S.sharedAt||0)>10*60000)refreshShared(false)});
+  if($('#sgNew'))$('#sgNew').onclick=()=>withFb(async()=>{openForm('gosho',{kind:g.kind!=='전체'?g.kind:'어서'},null,{shared:true,save:o=>withFb(async()=>{const d=sharedDup(o);if(d&&!confirm(`${Math.round(d.s*100)}% 비슷한 구절이 이미 있어요. 그래도 올릴까요?`))return;await fbCreate(o);toast('공용 자료실에 올렸어요');render()})})});
+  if(g.src==='shared')bindShared();
   $('#gAskGo').onclick=askGosho;$('#gAsk').onkeydown=e=>{if(e.key==='Enter')askGosho()};
   bindCards($('#main'));
-  $('#gEx').onclick=()=>exportXlsx('어서스피치',[['구절',rowsOf('gosho',filteredGosho())]])}
+  $('#gEx').onclick=()=>exportXlsx(g.src==='shared'?'공용어서스피치':'어서스피치',[['구절',rowsOf('gosho',filteredGosho())]])}
+
+/* ===== 공용 어서·스피치 자료실 (Firebase: 구글 로그인 + Firestore) =====
+   모두가 함께 보고 올리는 자료실. 글만 올라가고 사진은 각자 기기에 남아요.
+   규칙(서버): 로그인한 사람만 읽기, 자기가 올린 구절만 고치기·지우기, 관리자는 전부 */
+const FB={apiKey:'',projectId:''};
+const fbOn=()=>!!(FB.apiKey&&FB.projectId);
+const FS=()=>`https://firestore.googleapis.com/v1/projects/${FB.projectId}/databases/(default)/documents`;
+let fbUser=null;/* {idToken,refreshToken,exp,uid,email,name,admin} */
+async function fbSave(){try{await L.put('meta',{id:'fb',refreshToken:fbUser?.refreshToken||'',uid:fbUser?.uid||'',email:fbUser?.email||'',name:fbUser?.name||'',admin:!!fbUser?.admin})}catch(e){}}
+function googleIdToken(){return loadGis().then(g=>new Promise((res,rej)=>{const c=g.accounts.oauth2.initTokenClient({client_id:GCLIENT,scope:'openid email profile',
+  callback:r=>{if(r.error){rej(new Error(r.error==='access_denied'?'구글 로그인을 허용하지 않았어요':r.error));return}res(r.access_token)},
+  error_callback:e=>rej(new Error(e?.type==='popup_closed'?'로그인 창이 닫혔어요':'구글 로그인에 실패했어요'))});c.requestAccessToken({prompt:''})}))}
+async function fbJson(r){let j={};try{j=await r.json()}catch(e){}if(!r.ok){const m=j.error?.message||'';throw new Error(m.includes('PERMISSION_DENIED')||r.status===403?'권한이 없어요':`공용 자료실 오류 (${r.status}) ${m}`)}return j}
+async function fbLogin(){
+  if(!navigator.onLine)throw new Error('인터넷에 연결되어 있지 않아요');
+  const at=await googleIdToken();
+  const j=await fbJson(await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=${FB.apiKey}`,{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({postBody:`access_token=${at}&providerId=google.com`,requestUri:location.origin,returnSecureToken:true,returnIdpCredential:true})}));
+  fbUser={idToken:j.idToken,refreshToken:j.refreshToken,exp:Date.now()+(+j.expiresIn||3600)*1000,uid:j.localId,email:j.email||'',name:j.displayName||j.fullName||(j.email||'').split('@')[0]};
+  try{const a=await fbReq('GET','/config/admins');fbUser.admin=(fromFs(a.fields).emails||[]).includes(fbUser.email)}catch(e){fbUser.admin=false}
+  await fbSave();return fbUser}
+async function fbToken(){
+  if(!fbUser)throw new Error('need_login');
+  if(fbUser.idToken&&Date.now()<fbUser.exp-60000)return fbUser.idToken;
+  const j=await fbJson(await fetch(`https://securetoken.googleapis.com/v1/token?key=${FB.apiKey}`,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:`grant_type=refresh_token&refresh_token=${encodeURIComponent(fbUser.refreshToken)}`}));
+  fbUser.idToken=j.id_token;fbUser.refreshToken=j.refresh_token||fbUser.refreshToken;fbUser.exp=Date.now()+(+j.expires_in||3600)*1000;return fbUser.idToken}
+async function fbReq(method,path,body){const t=await fbToken();
+  return fbJson(await fetch(FS()+path,{method,headers:{Authorization:'Bearer '+t,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined}))}
+/* Firestore 값 변환 */
+function toFs(o){const f={};for(const[k,v]of Object.entries(o)){if(v==null)continue;
+  if(Array.isArray(v))f[k]={arrayValue:{values:v.map(x=>({stringValue:String(x)}))}};else if(typeof v==='number')f[k]={integerValue:String(Math.round(v))};else f[k]={stringValue:String(v)}}return f}
+function fromFs(f={}){const o={};for(const[k,v]of Object.entries(f)){if('stringValue'in v)o[k]=v.stringValue;else if('integerValue'in v)o[k]=+v.integerValue;else if('arrayValue'in v)o[k]=(v.arrayValue.values||[]).map(x=>x.stringValue??'');else if('booleanValue'in v)o[k]=v.booleanValue}return o}
+const SHARED_KEYS=['kind','source','page','text','themes','keywords','useFor','url'];
+const pickShared=x=>{const o={};for(const k of SHARED_KEYS)if(x[k]!=null&&x[k]!==''&&!(Array.isArray(x[k])&&!x[k].length))o[k]=x[k];return o};
+async function fbFetchAll(){let out=[],pt='';
+  do{const j=await fbReq('GET',`/gosho?pageSize=300${pt?'&pageToken='+encodeURIComponent(pt):''}`);
+    for(const d of j.documents||[])out.push({...fromFs(d.fields),id:d.name.split('/').pop()});pt=j.nextPageToken||''}while(pt);
+  S.shared=new Map(out.map(x=>[x.id,x]));S.sharedAt=Date.now();
+  try{await L.put('meta',{id:'sharedGosho',at:S.sharedAt,items:out})}catch(e){}
+  return out.length}
+async function fbCreate(x){const now=Date.now();const d={...pickShared(x),authorUid:fbUser.uid,authorName:fbUser.name,createdAt:now,updatedAt:now};
+  const j=await fbReq('POST','/gosho',{fields:toFs(d)});const r={...fromFs(j.fields),id:j.name.split('/').pop()};S.shared.set(r.id,r);await cacheShared();return r}
+async function fbUpdate(id,x){const d={...pickShared(x),updatedAt:Date.now()};const keys=[...SHARED_KEYS,'updatedAt'];
+  const j=await fbReq('PATCH',`/gosho/${id}?${keys.map(k=>'updateMask.fieldPaths='+k).join('&')}`,{fields:toFs(d)});const r={...fromFs(j.fields),id};S.shared.set(id,r);await cacheShared();return r}
+async function fbDelete(id){await fbReq('DELETE',`/gosho/${id}`);S.shared.delete(id);await cacheShared()}
+async function cacheShared(){try{await L.put('meta',{id:'sharedGosho',at:S.sharedAt||Date.now(),items:[...S.shared.values()]})}catch(e){}}
+const canEdit=x=>fbUser&&(x.authorUid===fbUser.uid||fbUser.admin);
+/* 로그인이 필요하면 로그인부터 */
+async function withFb(fn,busy){try{if(!fbUser)await fbLogin();return await fn()}catch(e){
+  if(e.message==='need_login'){fbUser=null;try{await fbLogin();return await fn()}catch(e2){toast(e2.message)}}else toast(e.message||'처리하지 못했어요');busy?.()}}
+async function refreshShared(manual){if(!fbOn())return;if(!navigator.onLine){if(manual)toast('인터넷에 연결되어 있지 않아요');return}
+  const n=await withFb(fbFetchAll);if(n!=null){if(manual)toast(`공용 구절 ${n}개를 받았어요`);render()}}
+function sharedDup(x){const th=(S.cfg.threshold||70)/100;for(const o of S.shared.values()){const s=sim(x.text,o.text);if(s>=th)return{o,s}}return null}
+async function uploadToShared(x){if(!fbOn()){toast('공용 자료실이 아직 연결되지 않았어요');return}
+  await withFb(async()=>{if(!S.sharedAt)await fbFetchAll();const d=sharedDup(x);
+    if(d&&!confirm(`공용 자료실에 ${Math.round(d.s*100)}% 비슷한 구절이 이미 있어요.\n\n"${String(d.o.text).slice(0,80)}…"\n\n그래도 올릴까요?`))return;
+    await fbCreate(x);toast('공용 자료실에 올렸어요');render()})}
+function openShared(x){const dlg=$('#dlg');const mine=fbUser&&x.authorUid===fbUser.uid;
+  dlg.innerHTML=`<div class="dlg"><header><h4>${esc(MODULES.gosho.title(x))}</h4><button class="btn ghost" id="xClose">닫기</button></header>
+  <div class="body">${recDl('gosho',x)}<p class="note">올린 사람: ${esc(x.authorName||'알 수 없음')}${mine?' (나)':''}${x.updatedAt?` · ${esc(new Date(x.updatedAt).toLocaleDateString('ko-KR'))}`:''}</p></div>
+  <footer>${canEdit(x)?'<button class="btn" id="xDel2" style="color:var(--acc)">삭제</button><button class="btn" id="xEditS">고치기</button>':''}<button class="btn pri" id="xTake">내 자료실로 가져오기</button></footer></div>`;
+  $('#xClose').onclick=()=>dlg.close();
+  $('#xTake').onclick=async()=>{dlg.close();const r=await saveWithCheck('gosho',{id:uid(),...pickShared(x),memo:'공용 자료실에서 가져옴'},true);if(r)toast('내 자료실에 넣었어요');render()};
+  if($('#xEditS'))$('#xEditS').onclick=()=>{dlg.close();openForm('gosho',{...x},null,{shared:true,save:o=>withFb(async()=>{await fbUpdate(x.id,o);toast('고쳤어요');render()})})};
+  bindDel('#xDel2',()=>{dlg.close();withFb(async()=>{await fbDelete(x.id);toast('삭제했어요');render()})});
+  if(!dlg.open)dlg.showModal()}
+function sharedBar(){if(!fbOn())return'<div class="warnbox">공용 자료실은 준비 중이에요.</div>';
+  const at=S.sharedAt?new Date(S.sharedAt).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+  return`<div class="card" style="margin-bottom:12px"><div class="bar" style="margin:0;align-items:center"><span class="grow note">${fbUser?`${esc(fbUser.name||fbUser.email)} 님으로 연결됨${fbUser.admin?' · 관리자':''}`:'구글 계정으로 로그인하면 앱 사용자들이 함께 모은 구절을 보고 올릴 수 있어요.'}${at?`<br>마지막으로 받은 때: ${esc(at)}`:''}</span>
+  ${fbUser?'<button class="btn sm" id="sgOut">로그아웃</button>':''}<button class="btn sm pri" id="sgRef">${fbUser?'새로 받기':'로그인하고 받기'}</button></div>
+  <p class="note" style="margin:6px 0 0">내 자료실의 구절을 열어 "공용에 올리기"를 누르면 함께 볼 수 있어요. 자기가 올린 구절만 고치거나 지울 수 있어요.</p></div>`}
+function bindShared(){if($('#sgRef'))$('#sgRef').onclick=()=>refreshShared(true);
+  if($('#sgOut'))$('#sgOut').onclick=async()=>{fbUser=null;await fbSave();toast('로그아웃했어요');render()};
+  document.querySelectorAll('#main [data-sg]').forEach(b=>b.onclick=()=>openShared(S.shared.get(b.dataset.sg)))}
 
 /* ===== 화면: 멤버 (명부 + 인재육성표) ===== */
 const TRACK_ACTS=['엽서활동','대면활동','개인대화','가정방문'];
@@ -1116,6 +1200,8 @@ render();
       if((c.cfgVersion||1)<2){const mt=[...S.cfg.meetTypes];for(const t of['권창제회','창청스'])if(!mt.includes(t))mt.splice(Math.max(0,mt.indexOf('출동일정')),0,t);S.cfg.meetTypes=mt;S.cfg.rules=[...(S.cfg.rules||[]),{kw:'권창제',type:'권창제회'},{kw:'창청스',type:'창청스'}];S.cfg.cfgVersion=2;await saveCfg()}
       if(S.cfg.cfgVersion<3)await migrateV3()}
     await seedSamples();
+    const sg=await L.get('meta','sharedGosho');if(sg){S.shared=new Map((sg.items||[]).map(x=>[x.id,x]));S.sharedAt=sg.at||0}
+    const fb=await L.get('meta','fb');if(fb?.refreshToken)fbUser={refreshToken:fb.refreshToken,uid:fb.uid,email:fb.email,name:fb.name,admin:!!fb.admin,idToken:'',exp:0};
     const pin=await L.get('meta','pin');S.pin=pin||null;const ls=await L.get('meta','sync');S.lastSync=ls?.at||0;
     const ai=await L.get('meta','ai');if(ai){const{id,...a}=ai;S.ai={...S.ai,...a}}
     if(navigator.storage?.persist)navigator.storage.persist().catch(()=>{});
