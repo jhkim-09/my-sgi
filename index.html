@@ -146,7 +146,7 @@ dialog.small{width:min(380px,calc(100% - 40px))}
 <dialog id="dlg"></dialog>
 <script>
 {
-const APP_VERSION='2026.12.18-18';
+const APP_VERSION='2026.12.18-19';
 /* ===== 기본 설정 (설정 화면에서 바꿀 수 있는 목록들) ===== */
 const DEFAULT_CFG={
   actTypes:['가정방문','개인대화','대면활동','엽서활동','칸나활동','회합참석'],
@@ -791,7 +791,7 @@ function bindGosho(){const g=S.g;
 /* ===== 공용 어서·스피치 자료실 (Firebase: 구글 로그인 + Firestore) =====
    모두가 함께 보고 올리는 자료실. 글만 올라가고 사진은 각자 기기에 남아요.
    규칙(서버): 로그인한 사람만 읽기, 자기가 올린 구절만 고치기·지우기, 관리자는 전부 */
-const FB={apiKey:'',projectId:''};
+const FB={apiKey:'AIzaSyCplW3smrIhBNnyYjfkulyG1h8-fnIW4jg',projectId:'my-sgi-518002'};
 const fbOn=()=>!!(FB.apiKey&&FB.projectId);
 const FS=()=>`https://firestore.googleapis.com/v1/projects/${FB.projectId}/databases/(default)/documents`;
 let fbUser=null;/* {idToken,refreshToken,exp,uid,email,name,admin} */
