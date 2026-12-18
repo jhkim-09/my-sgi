@@ -146,7 +146,7 @@ dialog.small{width:min(380px,calc(100% - 40px))}
 <dialog id="dlg"></dialog>
 <script>
 {
-const APP_VERSION='2026.12.18-16';
+const APP_VERSION='2026.12.18-17';
 /* ===== 기본 설정 (설정 화면에서 바꿀 수 있는 목록들) ===== */
 const DEFAULT_CFG={
   actTypes:['가정방문','개인대화','대면활동','엽서활동','칸나활동','회합참석'],
@@ -211,7 +211,8 @@ const MODULES={
     {k:'keywords',l:'키워드 (쉼표로 구분)',t:'tags'},
     {k:'useFor',l:'이런 때 쓰면 좋아요',t:'textarea'},
     {k:'url',l:'원문 링크',t:'text'},
-    {k:'memo',l:'나의 메모',t:'textarea'}],
+    {k:'memo',l:'나의 메모',t:'textarea'},
+    {k:'photos',l:'원본 이미지 (책·자료 사진)',t:'photos'}],
     title:r=>`${r.source||''}${r.page?' '+r.page+(/^\d+$/.test(r.page)?'쪽':''):''}`,
     dup(n,o,th){
       if(norm(n.source)&&norm(n.source)===norm(o.source)&&n.page&&n.page===o.page&&sim(n.text,o.text)>=0.5)return{kind:'겹침',why:'같은 출전·쪽수의 비슷한 구절이 있어요'};
@@ -664,7 +665,7 @@ function viewGosho(){const g=S.g,list=filteredGosho(),th=gThemes();const shown=l
   <div class="card" style="margin-bottom:14px"><strong>상황으로 찾기</strong><p class="note">예) 취업이 잘 안 돼서 힘들어하는 사람을 격려하고 싶을 때</p>
    <div class="bar" style="margin:0"><input class="grow" id="gAsk" placeholder="어떤 상황인가요?"><button class="btn acc" id="gAskGo">찾기</button></div>
    <p class="note" id="gAskMsg">${AI.on?`${esc(AI.label())}로 내 자료실 안에서 알맞은 구절을 골라 드려요.`:'AI가 연결되어 있지 않으면 비슷한 말이 들어간 구절을 찾아 드려요. 설정에서 AI를 연결하면 뜻으로 찾을 수 있어요.'}</p><div id="gAskOut"></div></div>
-  <div class="bar"><input class="grow" id="gq" placeholder="키워드 검색 (본문·출전·테마·메모)" value="${esc(g.q)}"><button class="btn pri" data-new="gosho">구절 추가</button><button class="btn" id="gPaste">여러 구절 붙여넣기</button><label class="btn" style="display:inline-flex;align-items:center">파일 불러오기<input type="file" id="gFile" accept=".json,.txt,application/json,text/plain" hidden></label><button class="btn" id="gEx">엑셀로 내보내기</button></div>
+  <div class="bar"><input class="grow" id="gq" placeholder="키워드 검색 (본문·출전·테마·메모)" value="${esc(g.q)}"><button class="btn pri" data-new="gosho">구절 추가</button><button class="btn acc" id="gImg">사진으로 추가</button><button class="btn" id="gPaste">여러 구절 붙여넣기</button><label class="btn" style="display:inline-flex;align-items:center">파일 불러오기<input type="file" id="gFile" accept=".json,.txt,application/json,text/plain" hidden></label><button class="btn" id="gEx">엑셀로 내보내기</button></div>
   <div class="tabs">${['전체',...S.cfg.goshoKinds].map(k=>`<button data-gk="${esc(k)}" class="${k===g.kind?'on':''}">${esc(k)}</button>`).join('')}</div>
   ${th.length?`<div class="bar"><label style="flex:1 1 200px"><span class="note">테마</span><select id="gTh"><option value="">전체 테마</option>${th.map(t=>`<option ${t===g.theme?'selected':''}>${esc(t)}</option>`).join('')}</select></label><span class="note grow" style="text-align:right">${list.length}개</span></div>`:''}
   ${S.gosho.size?(shown.length?`<div class="list">${shown.map(x=>goshoCard(x)).join('')}</div>${list.length>200?`<p class="note">앞의 200개만 보여요. 검색어로 좁혀 보세요.</p>`:''}`:'<div class="empty">조건에 맞는 구절이 없어요</div>'):'<div class="empty">자료실이 비어 있어요. "구절 추가"로 하나씩 넣거나, "여러 구절 붙여넣기"·"파일 불러오기"로 한꺼번에 넣을 수 있어요.</div>'}`}
@@ -694,6 +695,57 @@ function openPaste(){const dlg=$('#dlg');
   $('#pSave').onclick=async()=>{const r=parse();if(!r.items.length){$('#pMsg').textContent='나눌 수 있는 구절이 없어요. 출전 줄 형식을 확인해 주세요';return}
     close();const n=await saveMany('gosho',r.items);toast(`구절 ${n}개를 저장했어요`);render()};
   dlg.showModal()}
+/* 사진으로 구절 추가: AI가 사진 속 글을 읽어 구절로 나누고, 원본 사진도 함께 보관 */
+function openGoshoImage(){const dlg=$('#dlg');let files=[];
+  dlg.innerHTML=`<div class="dlg"><header><h4>사진으로 구절 추가</h4><button class="btn ghost" id="xClose">닫기</button></header>
+  <div class="body" id="giBody"><p class="note">책, 신문, 자료 사진을 올리면 AI가 글자를 읽어 구절로 나눠 줘요. 저장 전에 확인하고 고칠 수 있고, 원본 사진도 구절에 붙어요.</p>
+  <div id="giPh" class="photos" style="margin-bottom:8px"></div>
+  <label class="btn" style="display:inline-flex;align-items:center">사진 고르기<input type="file" id="giIn" accept="image/*" multiple hidden></label>
+  <div class="two" style="margin-top:14px"><label class="f"><span>자료 종류</span><select id="giKind">${S.cfg.goshoKinds.map(k=>`<option ${k===(S.g.kind!=='전체'?S.g.kind:'어서')?'selected':''}>${esc(k)}</option>`).join('')}</select></label>
+  <label class="f"><span>출전 (알면 적어 주세요)</span><input id="giSrc" placeholder="예) 우에노전답서, 2026.12 스피치"></label></div>
+  <p class="note" id="giMsg"></p></div>
+  <footer><button class="btn" id="xCancel">취소</button><button class="btn" id="giManual">사진 붙여 직접 입력</button><button class="btn pri" id="giGo">글자 읽기</button></footer></div>`;
+  const close=()=>{ctl?.abort();dlg.close()};let ctl=null;$('#xClose').onclick=close;$('#xCancel').onclick=close;
+  if(!AI.on){$('#giBody').insertAdjacentHTML('afterbegin','<div class="warnbox">AI가 연결되어 있지 않아 글자 읽기는 쓸 수 없어요. "사진 붙여 직접 입력"으로 사진과 함께 저장하거나, 설정 → AI 연결 후 다시 시도해 주세요.</div>');$('#giGo').disabled=true}
+  const drawF=()=>{$('#giPh').innerHTML=files.map((f,i)=>`<figure><img src="${URL.createObjectURL(f)}" alt="자료 사진"><button type="button" data-i="${i}" aria-label="빼기">×</button></figure>`).join('');
+    $('#giPh').querySelectorAll('button').forEach(b=>b.onclick=()=>{files.splice(+b.dataset.i,1);drawF()})};
+  $('#giIn').onchange=e=>{files.push(...e.target.files);e.target.value='';drawF()};
+  $('#giManual').onclick=async()=>{if(!files.length){$('#giMsg').textContent='사진을 먼저 골라 주세요';return}
+    $('#giMsg').textContent='사진을 보관하는 중…';const ids=await uploadPhotos(files);const kind=$('#giKind').value,source=$('#giSrc').value.trim();dlg.close();openForm('gosho',{kind,source,photos:ids})};
+  $('#giGo').onclick=async()=>{if(!files.length){$('#giMsg').textContent='사진을 먼저 골라 주세요';return}
+    const kind=$('#giKind').value,src=$('#giSrc').value.trim();
+    const prompt=`다음 사진은 ${kind} 자료(책·신문·인쇄물)입니다. 사진 속 본문 글을 정확히 그대로 옮겨 적고, 뜻이 이어지는 단락이나 인용 단위로 구절을 나눠 주세요.
+규칙:
+- text는 사진에 있는 글자 그대로. 고치거나 요약하거나 지어내지 마세요. 줄바꿈 때문에 끊긴 단어는 이어 붙이세요. 머리말·쪽 번호·광고는 빼세요.
+- source는 사진에 보이는 출전(어서명, 스피치 제목·날짜, 책 제목). 안 보이면 ${src?`"${src}"`:'빈 문자열'}.
+- page는 사진에 보이는 쪽수(숫자만) 또는 날짜. 없으면 빈 문자열.
+- themes는 구절 주제 1~2개, keywords는 핵심 낱말 2~4개 (한국어).
+답은 JSON 배열만: [{"source":"","page":"","text":"","themes":[],"keywords":[]}]`;
+    $('#giGo').disabled=true;$('#giMsg').textContent='읽는 중이에요… (30초~1분쯤 걸릴 수 있어요)';ctl=new AbortController();
+    try{const out=await AI.json(prompt,{images:files,signal:ctl.signal});
+      const items=(Array.isArray(out)?out:out?.items||[]).filter(x=>x&&x.text).map(x=>({kind,source:String(x.source||src||''),page:String(x.page||'').replace(/쪽$/,''),text:String(x.text).trim(),themes:[].concat(x.themes||[]).map(String).slice(0,3),keywords:[].concat(x.keywords||[]).map(String).slice(0,5),on:true}));
+      if(!items.length){$('#giMsg').textContent='글을 찾지 못했어요. 더 선명한 사진으로 다시 시도해 주세요';$('#giGo').disabled=false;return}
+      reviewGoshoImage(items,files)}
+    catch(e){$('#giGo').disabled=false;$('#giMsg').textContent=aiErr(e)}};
+  dlg.showModal()}
+function reviewGoshoImage(items,files){const dlg=$('#dlg');
+  dlg.innerHTML=`<div class="dlg"><header><h4>읽은 구절 ${items.length}개 확인</h4><button class="btn ghost" id="xClose">닫기</button></header>
+  <div class="body"><p class="note">AI가 읽은 글이 사진과 같은지 꼭 확인해 주세요. 고칠 곳은 고치고, 넣지 않을 구절은 체크를 해제하세요.</p>
+  ${items.map((x,i)=>`<div class="card" style="margin-bottom:10px"><label style="display:flex;gap:6px;align-items:center;font-weight:700"><input type="checkbox" data-i="${i}" data-k="on" checked style="width:auto;min-height:0"> 구절 ${i+1}</label>
+   <div class="two" style="margin-top:6px"><label class="f"><span>출전</span><input data-i="${i}" data-k="source" value="${esc(x.source)}"></label><label class="f"><span>쪽수·날짜</span><input data-i="${i}" data-k="page" value="${esc(x.page)}"></label></div>
+   <label class="f"><span>본문</span><textarea data-i="${i}" data-k="text" style="min-height:110px">${esc(x.text)}</textarea></label>
+   <label class="f" style="margin:0"><span>테마 (쉼표로 구분)</span><input data-i="${i}" data-k="themes" value="${esc(x.themes.join(', '))}"></label></div>`).join('')}
+  <p class="note" id="grMsg"></p></div>
+  <footer><button class="btn" id="xCancel">취소</button><button class="btn pri" id="grSave">선택한 구절 저장</button></footer></div>`;
+  const close=()=>dlg.close();$('#xClose').onclick=close;$('#xCancel').onclick=close;
+  dlg.querySelectorAll('[data-k]').forEach(el=>el.onchange=()=>{const x=items[+el.dataset.i],k=el.dataset.k;x[k]=el.type==='checkbox'?el.checked:k==='themes'?el.value.split(',').map(s=>s.trim()).filter(Boolean):el.value});
+  $('#grSave').onclick=async()=>{const pick=items.filter(x=>x.on&&x.text.trim()&&x.source.trim());
+    if(items.some(x=>x.on&&!x.source.trim())){$('#grMsg').textContent='출전이 빈 구절이 있어요. 출전을 적어 주세요';$('#grMsg').style.color='var(--acc)';return}
+    if(!pick.length){close();return}
+    $('#grSave').disabled=true;$('#grMsg').textContent='원본 사진을 보관하는 중…';let img=[];try{img=await uploadPhotos(files)}catch(e){}
+    dlg.close();const recs=pick.map(({on,...x})=>({id:uid(),...x,text:x.text.trim(),photos:img}));
+    try{const n=await saveMany('gosho',recs);toast(`구절 ${n}개를 저장했어요`)}catch(e){}render()};
+  if(!dlg.open)dlg.showModal()}
 async function importGoshoFile(f){try{const t=await f.text();let items;
     if(/^\s*[\[{]/.test(t)){const d=JSON.parse(t);const a=Array.isArray(d)?d:(d.gosho||d.items||[]);
       items=a.filter(x=>x&&x.text).map(x=>({id:uid(),kind:x.kind||'어서',text:String(x.text),source:String(x.source||''),page:String(x.page||''),themes:x.themes?[].concat(x.themes).map(String):(x.theme?[String(x.theme)]:[]),keywords:x.keywords?[].concat(x.keywords).map(String):[],useFor:String(x.useFor||''),url:/^https:\/\//.test(x.url||'')?x.url:'',memo:String(x.memo||'')}))}
@@ -721,7 +773,7 @@ function bindGosho(){const g=S.g;
   $('#gq').oninput=e=>{g.q=e.target.value;rerenderKeep('#gq')};
   document.querySelectorAll('[data-gk]').forEach(b=>b.onclick=()=>{g.kind=b.dataset.gk;render()});
   if($('#gTh'))$('#gTh').onchange=e=>{g.theme=e.target.value;render()};
-  $('#gPaste').onclick=openPaste;$('#gFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)importGoshoFile(f)};
+  $('#gPaste').onclick=openPaste;$('#gImg').onclick=openGoshoImage;$('#gFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)importGoshoFile(f)};
   $('#gAskGo').onclick=askGosho;$('#gAsk').onkeydown=e=>{if(e.key==='Enter')askGosho()};
   bindCards($('#main'));
   $('#gEx').onclick=()=>exportXlsx('어서스피치',[['구절',rowsOf('gosho',filteredGosho())]])}
