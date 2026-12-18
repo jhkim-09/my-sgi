@@ -146,21 +146,21 @@ dialog.small{width:min(380px,calc(100% - 40px))}
 <dialog id="dlg"></dialog>
 <script>
 {
-const APP_VERSION='2026.12.18-14';
+const APP_VERSION='2026.12.18-15';
 /* ===== 기본 설정 (설정 화면에서 바꿀 수 있는 목록들) ===== */
 const DEFAULT_CFG={
   actTypes:['가정방문','개인대화','대면활동','엽서활동','칸나활동','회합참석'],
-  meetTypes:['남자부 행사','4부 행사','좌담회','보성회','권창제회','창청스','출동일정','협의일정','기타'],
+  meetTypes:['남자부 행사','4부 행사','좌담회','보성회','창제회','창청스','협의일정','기타'],
   positions:['회우','회원','그룹장','지구리더','지부남자부장','지역남자부장'],
   gyohak:['없음','임용','초급','중급','상급'],
-  attTypes:['보성회','권창제회','좌담회','창청스'],
+  attTypes:['보성회','창제회','좌담회','창청스'],
   importTypes:['남자부 행사','4부 행사'],
   placeMap:{'대':'대강당','중':'중강당','소':'소강당','회':'회의실'},
-  cfgVersion:2,
+  cfgVersion:3,
   groups:['화랑반','용두지부','태양지부','청량지부','제기지부'],
   results:['예정','참석','불참','완료'],
   goshoKinds:['어서','스피치','서적'],
-  rules:[{kw:'남자부',type:'남자부 행사'},{kw:'4부',type:'4부 행사'},{kw:'좌담회',type:'좌담회'},{kw:'보성회',type:'보성회'},{kw:'권창제',type:'권창제회'},{kw:'창청스',type:'창청스'},{kw:'출동',type:'출동일정'},{kw:'협의',type:'협의일정'}],
+  rules:[{kw:'창제',type:'창제회'},{kw:'회의',type:'협의일정'},{kw:'협의',type:'협의일정'},{kw:'좌담회',type:'좌담회'},{kw:'창청스',type:'창청스'},{kw:'보성회',type:'보성회'},{kw:'남자부',type:'남자부 행사'},{kw:'4부',type:'4부 행사'}],
   threshold:70
 };
 const COLORS=['var(--c0)','var(--c1)','var(--c2)','var(--c3)','var(--c4)','var(--c5)','var(--c8)','var(--c7)','var(--c6)'];
@@ -599,8 +599,8 @@ function openImport(){const dlg=$('#dlg');let files=[];
 규칙:
 - date는 YYYY-MM-DD. 연도가 없으면 ${yr}년으로 보세요.
 - start, end는 24시간 HH:MM. 없으면 빈 문자열. "오후 2시"는 14:00.
-- type은 반드시 다음 중 하나: ${S.cfg.meetTypes.join(', ')}. 아래 키워드 규칙을 먼저 적용하고, 맞는 것이 없으면 내용으로 판단하되 애매하면 "기타".
-  키워드 규칙: ${(S.cfg.rules||[]).map(r=>`"${r.kw}"가 들어가면 ${r.type}`).join('; ')||'없음'}
+- type은 반드시 다음 중 하나: ${S.cfg.meetTypes.join(', ')}. 아래 키워드 규칙을 위에서부터 차례로 적용해 처음 맞는 것으로 정하세요. 맞는 규칙이 없으면, 표가 부서별 칸으로 나뉘어 있을 때 남자부 칸의 행사는 "남자부 행사", 4부 칸의 행사는 "4부 행사"로 하고, 그 밖에는 내용으로 판단하되 애매하면 "기타".
+  키워드 규칙(순서대로): ${(S.cfg.rules||[]).map(r=>`"${r.kw}"가 들어가면 ${r.type}`).join('; ')||'없음'}
 - 장소 약어는 풀어서 적으세요: ${Object.entries(S.cfg.placeMap||{}).map(([a,b])=>`"${a}"→${b}`).join(', ')}. "소/화"처럼 여러 개면 "소강당/화"처럼 아는 것만 풀어요.
 - title은 행사명, place는 장소, target은 대상·담당(없으면 빈 문자열). 표에 없는 내용은 지어내지 마세요.
 - unsure에는 읽기 어렵거나 추측한 칸 이름(date, start, end, type, title, place, target)을 넣으세요.
@@ -608,7 +608,7 @@ function openImport(){const dlg=$('#dlg');let files=[];
 ${tx?'\n붙여넣은 글:\n'+tx.slice(0,20000):''}`;
     $('#imGo').disabled=true;$('#imMsg').textContent='읽는 중이에요… (30초~1분쯤 걸릴 수 있어요)';ctl=new AbortController();
     try{const out=await AI.json(prompt,{images:files,signal:ctl.signal});
-      const rows=(Array.isArray(out)?out:out?.events||[]).filter(r=>r&&typeof r==='object').map(r=>({date:String(r.date||'').slice(0,10),start:String(r.start||'').slice(0,5),end:String(r.end||'').slice(0,5),type:S.cfg.meetTypes.includes(r.type)?r.type:'기타',title:String(r.title||''),place:fixPlace(r.place),target:String(r.target||''),unsure:Array.isArray(r.unsure)?r.unsure.map(String):[],on:true}));
+      const rows=(Array.isArray(out)?out:out?.events||[]).filter(r=>r&&typeof r==='object').map(r=>({date:String(r.date||'').slice(0,10),start:String(r.start||'').slice(0,5),end:String(r.end||'').slice(0,5),type:ruleType(r.title)||(S.cfg.meetTypes.includes(r.type)?r.type:'기타'),title:String(r.title||''),place:fixPlace(r.place),target:String(r.target||''),unsure:Array.isArray(r.unsure)?r.unsure.map(String):[],on:true}));
       if(!rows.length){$('#imMsg').textContent='일정을 찾지 못했어요. 더 선명한 사진이나 글로 다시 시도해 주세요';$('#imGo').disabled=false;return}
       const kept=want.length?rows.filter(r=>want.includes(r.type)):rows;
       if(!kept.length){$('#imMsg').textContent=`행사 ${rows.length}건을 읽었지만 ${want.join('·')}에 해당하는 행사는 없었어요`;$('#imGo').disabled=false;return}
@@ -616,6 +616,8 @@ ${tx?'\n붙여넣은 글:\n'+tx.slice(0,20000):''}`;
     catch(e){$('#imGo').disabled=false;
       $('#imMsg').textContent=aiErr(e)}};
   dlg.showModal()}
+/* 행사명에 규칙 키워드가 있으면 AI 판단보다 규칙을 먼저 (위에서부터 처음 맞는 것) */
+function ruleType(t){t=norm(t);const r=(S.cfg.rules||[]).find(r=>r.kw&&t.includes(norm(r.kw))&&S.cfg.meetTypes.includes(r.type));return r?.type||''}
 function fixPlace(v){const m=S.cfg.placeMap||{};return String(v||'').trim().split('/').map(x=>m[x.trim()]||x.trim()).join('/')}
 function aiErr(e){if(e?.name==='AbortError')return'';return{not_connected:'AI가 연결되어 있지 않아요',offline:'인터넷에 연결되어 있지 않아요',rate_limited:'무료 사용 한도에 걸렸어요. 잠시 후 다시 시도해 주세요',invalid_json:'결과를 정리하지 못했어요. 다시 시도해 주세요',refused:'이 내용은 처리할 수 없어요',api:'AI 오류: '+(e?.message||'')}[e?.code]??'처리하지 못했어요. 인터넷 연결을 확인해 주세요'}
 function reviewImport(rows,files,skipped=0){const dlg=$('#dlg');const ty=S.cfg.meetTypes;
@@ -1039,13 +1041,24 @@ function showUpdateBar(v){if($('#updBar'))return;const b=document.createElement(
   b.innerHTML=`<span>새 버전(${esc(v)})이 있어요</span><button class="btn sm pri" id="updNow">지금 업데이트</button><button class="btn sm ghost" id="updLater" style="color:inherit">나중에</button>`;document.body.append(b);
   $('#updNow').onclick=async()=>{try{const c=await caches.keys();await Promise.all(c.map(k=>caches.delete(k)))}catch(e){}location.reload()};$('#updLater').onclick=()=>b.remove()}
 
+/* 설정 v3: 권창제회→창제회, 출동일정 빼기, 행사표 분류 규칙 순서 정리 */
+async function migrateV3(){const ren=t=>t==='권창제회'?'창제회':t;
+  S.cfg.meetTypes=[...new Set(S.cfg.meetTypes.map(ren))].filter(t=>t!=='출동일정');
+  S.cfg.attTypes=[...new Set((S.cfg.attTypes||[]).map(ren))];
+  S.cfg.importTypes=(S.cfg.importTypes||[]).map(ren).filter(t=>t!=='출동일정');
+  const base=DEFAULT_CFG.rules,keep=(S.cfg.rules||[]).filter(r=>!['권창제','출동'].includes(r.kw)&&!base.some(b=>b.kw===r.kw)).map(r=>({...r,type:ren(r.type)}));
+  S.cfg.rules=[...base,...keep];S.cfg.cfgVersion=3;await saveCfg();
+  for(const r of arr(S.schedules))if(r.type==='권창제회')await put('schedules',{...r,type:'창제회'});
+  for(const p of arr(S.people))if(p.att&&p.att['권창제회']){const att={...p.att};att['창제회']=[...new Set([...(att['창제회']||[]),...att['권창제회']])];delete att['권창제회'];await put('people',{...p,att})}}
+
 /* ===== 시작 ===== */
 render();
 (async()=>{
   try{
     for(const col of['activities','schedules','people','gosho']){S[col]=new Map((await L.all(col)).map(r=>[r.id,r]))}
     const cfg=await L.get('meta','config');if(cfg){const{id,updatedAt,...c}=cfg;S.cfg={...DEFAULT_CFG,...c};S.cfgAt=updatedAt||0;
-      if((c.cfgVersion||1)<2){const mt=[...S.cfg.meetTypes];for(const t of['권창제회','창청스'])if(!mt.includes(t))mt.splice(Math.max(0,mt.indexOf('출동일정')),0,t);S.cfg.meetTypes=mt;S.cfg.rules=[...(S.cfg.rules||[]),{kw:'권창제',type:'권창제회'},{kw:'창청스',type:'창청스'}];S.cfg.cfgVersion=2;await saveCfg()}}
+      if((c.cfgVersion||1)<2){const mt=[...S.cfg.meetTypes];for(const t of['권창제회','창청스'])if(!mt.includes(t))mt.splice(Math.max(0,mt.indexOf('출동일정')),0,t);S.cfg.meetTypes=mt;S.cfg.rules=[...(S.cfg.rules||[]),{kw:'권창제',type:'권창제회'},{kw:'창청스',type:'창청스'}];S.cfg.cfgVersion=2;await saveCfg()}
+      if(S.cfg.cfgVersion<3)await migrateV3()}
     await seedSamples();
     const pin=await L.get('meta','pin');S.pin=pin||null;const ls=await L.get('meta','sync');S.lastSync=ls?.at||0;
     const ai=await L.get('meta','ai');if(ai){const{id,...a}=ai;S.ai={...S.ai,...a}}
