@@ -725,7 +725,7 @@ function viewPeople(){const q=norm(S.pq),mode=S.pmode||'list',gf=S.pgroup||'';
    :`<div class="wrap"><table class="stack"><thead><tr><th>이름</th><th>역직</th><th>교학</th>${S.cfg.attTypes.map(t=>`<th>${esc(t)}</th>`).join('')}${TRACK_ACTS.map(k=>`<th>${esc(k.replace('활동',''))}</th>`).join('')}</tr></thead><tbody>${ps.map(p=>{const s=st.get(p.id)||{};return`<tr class="click" data-person="${esc(p.id)}"><td><strong>${esc(p.name)}</strong></td><td>${esc(p.position||'')}</td><td>${esc(p.gyohak||'')}</td>${S.cfg.attTypes.map(t=>`<td>${cntCell(attOf(p,t))}</td>`).join('')}${TRACK_ACTS.map(k=>`<td>${cntCell(s[k])}</td>`).join('')}</tr>`}).join('')}</tbody></table></div>`;
   return`<h2>멤버</h2>
   <div class="tabs" role="tablist"><button role="tab" data-pm="list" class="${mode==='list'?'on':''}" aria-selected="${mode==='list'}">멤버 명부</button><button role="tab" data-pm="grow" class="${mode==='grow'?'on':''}" aria-selected="${mode==='grow'}">인재육성표</button></div>
-  <div class="bar"><input class="grow" id="pq" placeholder="이름·역직·연락처·주소·메모 검색" value="${esc(S.pq)}"><select id="pG" style="flex:0 1 160px"><option value="">소속 전체</option>${groups.map(g=>`<option ${g===gf?'selected':''}>${esc(g)}</option>`).join('')}</select><button class="btn pri" data-new="people">멤버 등록</button><button class="btn" id="pEx">엑셀로 내보내기</button></div>
+  <div class="bar"><input class="grow" id="pq" placeholder="이름·역직·연락처·주소·메모 검색" value="${esc(S.pq)}"><select id="pG" style="flex:0 1 160px"><option value="">소속 전체</option>${groups.map(g=>`<option ${g===gf?'selected':''}>${esc(g)}</option>`).join('')}</select><button class="btn pri" data-new="people">멤버 등록</button><label class="btn" style="display:inline-flex;align-items:center">엑셀로 불러오기<input type="file" id="pIm" accept=".xlsx,.xls,.csv" hidden></label><button class="btn ghost" id="pTpl">불러오기 양식</button><button class="btn" id="pEx">엑셀로 내보내기</button></div>
   ${mode==='grow'?'<p class="note">회합 출석은 멤버를 눌러 날짜를 기록하고, 엽서·대면·개인대화·가정방문은 활동 기록에서 자동으로 세어요.</p>':''}
   ${arr(S.people).length?groups.map(g=>{const ps=ppl.filter(p=>(p.group||'소속 없음')===g);if(!ps.length)return'';
    return`<div class="grp"><h3>${esc(g)} <span class="chip">${ps.length}명</span></h3>${table(ps)}</div>`}).join('')||'<div class="empty">찾는 멤버가 없어요</div>':'<div class="empty">명부가 비어 있어요. "멤버 등록"을 누르거나, 활동을 기록할 때 이름을 입력하면 바로 등록돼요</div>'}`}
@@ -766,9 +766,34 @@ function openPerson(p){const dlg=$('#dlg'),id=p.id;
   if(!dlg.open)dlg.showModal()}
 function bindPeople(){$('#pq').oninput=e=>{S.pq=e.target.value;rerenderKeep('#pq')};
   $('#pG').onchange=e=>{S.pgroup=e.target.value;render()};
+  $('#pIm').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)importMembers(f)};$('#pTpl').onclick=memberTemplate;
   document.querySelectorAll('[data-pm]').forEach(b=>b.onclick=()=>{S.pmode=b.dataset.pm;render()});
   document.querySelectorAll('[data-person]').forEach(b=>b.onclick=()=>openPerson(S.people.get(b.dataset.person)));
   $('#pEx').onclick=()=>exportXlsx('멤버_인재육성표',[['멤버명부',memberRows(sortMembers(arr(S.people)))]])}
+
+/* ===== 멤버 엑셀로 불러오기 ===== */
+const MEMBER_COLS={name:['이름','성명'],group:['소속','지부','그룹'],position:['현재 역직','역직','직책'],birth:['출생연도','생년','출생년도','생년월일'],age:['나이'],gyohak:['교학','교학 수준','교학수준'],contact:['연락처','전화번호','전화','휴대폰'],address:['주소'],memo:['메모','비고']};
+async function memberTemplate(){let X;try{X=await loadXlsx()}catch(e){toast('엑셀 도구를 불러오지 못했어요');return}
+  const ws=X.utils.json_to_sheet([{'이름':'홍길동','소속':S.cfg.groups[0]||'','현재 역직':'회원','출생연도':1995,'교학':'초급','연락처':'010-0000-0000','주소':'서울 동대문구','메모':''}]);
+  const wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,'멤버');await downloads.save({filename:'멤버_불러오기_양식.xlsx',data:new Blob([X.write(wb,{bookType:'xlsx',type:'array'})])});toast('양식을 저장했어요')}
+function rowToMember(row){const keys=Object.keys(row);const pick=k=>{const h=keys.find(x=>MEMBER_COLS[k].some(n=>norm(x)===norm(n)));return h==null?'':String(row[h]??'').trim()};
+  const m={name:pick('name'),group:pick('group'),position:pick('position'),gyohak:pick('gyohak'),contact:pick('contact'),address:pick('address'),memo:pick('memo')};
+  let b=pick('birth');const y=/(19|20)\d{2}/.exec(b);b=y?y[0]:(/^\d{2}$/.test(b)?String(+b>30?1900+ +b:2000+ +b):'');
+  if(!b){const a=parseInt(pick('age'),10);if(a>1900)b=String(a);else if(a>0&&a<120)b=String(new Date().getFullYear()-a)}
+  if(b)m.birth=b;for(const k in m)if(!m[k])delete m[k];return m}
+async function importMembers(file){let X;try{X=await loadXlsx()}catch(e){toast('엑셀 도구를 불러오지 못했어요');return}
+  let rows;try{const wb=X.read(await file.arrayBuffer(),{type:'array'});rows=X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:'',raw:false})}catch(e){toast('파일을 읽지 못했어요. 엑셀(.xlsx) 또는 CSV 파일인지 확인해 주세요');return}
+  const ms=rows.map(rowToMember).filter(m=>m.name);
+  if(!ms.length){toast('이름 칸을 찾지 못했어요. 첫 줄에 "이름" 제목이 있어야 해요');return}
+  const dlg=$('#dlg');
+  dlg.innerHTML=`<div class="dlg"><header><h4>멤버 ${ms.length}명 불러오기</h4><button class="btn ghost" id="xClose">닫기</button></header>
+  <div class="body"><p class="note">넣지 않을 줄은 체크를 해제하세요. 같은 이름이 이미 있으면 저장할 때 추가·대체·입력 안 함을 물어봐요.${ms.some(m=>!m.group)?' 소속이 빈 줄은 "소속 없음"으로 들어가요.':''}</p>
+  <div class="wrap"><table class="stack"><thead><tr><th>넣기</th><th>이름</th><th>소속</th><th>역직</th><th>나이</th><th>교학</th><th>연락처</th><th>주소</th></tr></thead><tbody>${ms.map((m,i)=>`<tr><td><input type="checkbox" data-i="${i}" checked style="width:auto;min-height:0"></td><td>${esc(m.name)}</td><td>${esc(m.group||'')}</td><td>${esc(m.position||'')}</td><td>${esc(ageShort(m.birth))}</td><td>${esc(m.gyohak||'')}</td><td>${esc(m.contact||'')}</td><td>${esc(m.address||'')}</td></tr>`).join('')}</tbody></table></div></div>
+  <footer><button class="btn" id="xCancel">취소</button><button class="btn pri" id="miSave">선택한 멤버 저장</button></footer></div>`;
+  const close=()=>dlg.close();$('#xClose').onclick=close;$('#xCancel').onclick=close;
+  $('#miSave').onclick=async()=>{const pick=[...dlg.querySelectorAll('tbody input:checked')].map(c=>({id:uid(),...ms[+c.dataset.i]}));dlg.close();
+    try{const n=await saveMany('people',pick);toast(`멤버 ${n}명을 저장했어요`)}catch(e){}render()};
+  dlg.showModal()}
 
 /* ===== 화면: 설정 ===== */
 const LISTS=[['actTypes','활동 종류'],['meetTypes','회합종류'],['groups','소속'],['results','참석 여부'],['goshoKinds','자료 종류'],['positions','역직'],['gyohak','교학 수준'],['attTypes','인재육성표 출석 회합']];
