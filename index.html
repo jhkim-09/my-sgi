@@ -151,6 +151,7 @@ const DEFAULT_CFG={
   gyohak:['없음','임용','초급','중급','상급'],
   attTypes:['보성회','권창제회','좌담회','창청스'],
   importTypes:['남자부 행사','4부 행사'],
+  placeMap:{'대':'대강당','중':'중강당','소':'소강당','회':'회의실'},
   cfgVersion:2,
   groups:['화랑반','용두지부','태양지부','청량지부','제기지부'],
   results:['예정','참석','불참','완료'],
@@ -592,13 +593,14 @@ function openImport(){const dlg=$('#dlg');let files=[];
 - start, end는 24시간 HH:MM. 없으면 빈 문자열. "오후 2시"는 14:00.
 - type은 반드시 다음 중 하나: ${S.cfg.meetTypes.join(', ')}. 아래 키워드 규칙을 먼저 적용하고, 맞는 것이 없으면 내용으로 판단하되 애매하면 "기타".
   키워드 규칙: ${(S.cfg.rules||[]).map(r=>`"${r.kw}"가 들어가면 ${r.type}`).join('; ')||'없음'}
+- 장소 약어는 풀어서 적으세요: ${Object.entries(S.cfg.placeMap||{}).map(([a,b])=>`"${a}"→${b}`).join(', ')}. "소/화"처럼 여러 개면 "소강당/화"처럼 아는 것만 풀어요.
 - title은 행사명, place는 장소, target은 대상·담당(없으면 빈 문자열). 표에 없는 내용은 지어내지 마세요.
 - unsure에는 읽기 어렵거나 추측한 칸 이름(date, start, end, type, title, place, target)을 넣으세요.
 답은 JSON 배열만: [{"date":"","start":"","end":"","type":"","title":"","place":"","target":"","unsure":[]}]
 ${tx?'\n붙여넣은 글:\n'+tx.slice(0,20000):''}`;
     $('#imGo').disabled=true;$('#imMsg').textContent='읽는 중이에요… (30초~1분쯤 걸릴 수 있어요)';ctl=new AbortController();
     try{const out=await AI.json(prompt,{images:files,signal:ctl.signal});
-      const rows=(Array.isArray(out)?out:out?.events||[]).filter(r=>r&&typeof r==='object').map(r=>({date:String(r.date||'').slice(0,10),start:String(r.start||'').slice(0,5),end:String(r.end||'').slice(0,5),type:S.cfg.meetTypes.includes(r.type)?r.type:'기타',title:String(r.title||''),place:String(r.place||''),target:String(r.target||''),unsure:Array.isArray(r.unsure)?r.unsure.map(String):[],on:true}));
+      const rows=(Array.isArray(out)?out:out?.events||[]).filter(r=>r&&typeof r==='object').map(r=>({date:String(r.date||'').slice(0,10),start:String(r.start||'').slice(0,5),end:String(r.end||'').slice(0,5),type:S.cfg.meetTypes.includes(r.type)?r.type:'기타',title:String(r.title||''),place:fixPlace(r.place),target:String(r.target||''),unsure:Array.isArray(r.unsure)?r.unsure.map(String):[],on:true}));
       if(!rows.length){$('#imMsg').textContent='일정을 찾지 못했어요. 더 선명한 사진이나 글로 다시 시도해 주세요';$('#imGo').disabled=false;return}
       const kept=want.length?rows.filter(r=>want.includes(r.type)):rows;
       if(!kept.length){$('#imMsg').textContent=`행사 ${rows.length}건을 읽었지만 ${want.join('·')}에 해당하는 행사는 없었어요`;$('#imGo').disabled=false;return}
@@ -606,6 +608,7 @@ ${tx?'\n붙여넣은 글:\n'+tx.slice(0,20000):''}`;
     catch(e){$('#imGo').disabled=false;
       $('#imMsg').textContent=aiErr(e)}};
   dlg.showModal()}
+function fixPlace(v){const m=S.cfg.placeMap||{};return String(v||'').trim().split('/').map(x=>m[x.trim()]||x.trim()).join('/')}
 function aiErr(e){if(e?.name==='AbortError')return'';return{not_connected:'AI가 연결되어 있지 않아요',offline:'인터넷에 연결되어 있지 않아요',rate_limited:'무료 사용 한도에 걸렸어요. 잠시 후 다시 시도해 주세요',invalid_json:'결과를 정리하지 못했어요. 다시 시도해 주세요',refused:'이 내용은 처리할 수 없어요',api:'AI 오류: '+(e?.message||'')}[e?.code]??'처리하지 못했어요. 인터넷 연결을 확인해 주세요'}
 function reviewImport(rows,files,skipped=0){const dlg=$('#dlg');const ty=S.cfg.meetTypes;
   const cell=(r,i,k,type)=>{const u=r.unsure.includes(k)?' style="background:var(--warn)"':'';
