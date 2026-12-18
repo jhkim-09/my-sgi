@@ -108,6 +108,7 @@ dialog::backdrop{background:rgba(10,12,25,.55)}
 .att{padding:8px 0;border-top:1px solid var(--line)}.att:first-of-type{border-top:0}.att-h{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline}
 .statgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}.statgrid .num{font-size:22px;font-weight:800}
 .splist{list-style:none;margin:0 0 6px;padding:0}.splist li{display:flex;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}.splist li span{color:var(--mute);font-size:14px;min-width:7em}.splist li button{margin-left:auto;min-height:32px}
+.hint{display:block;margin-top:4px;font-size:13px;font-weight:400}
 .grp{margin-bottom:18px}
 .grp h3{display:flex;align-items:center;gap:8px}
 .person{display:flex;justify-content:space-between;gap:10px;align-items:center;cursor:pointer;width:100%;text-align:left;color:inherit}
@@ -165,9 +166,9 @@ const MODULES={
     {k:'place',l:'장소',t:'text'},
     {k:'talk',l:'나눈 이야기',t:'textarea',req:1},
     {k:'photos',l:'사진',t:'photos'},
-    {k:'next',l:'다음 할 일',t:'text'},
-    {k:'nextDate',l:'다음 할 일 날짜',t:'date'},
-    {k:'tags',l:'태그 (쉼표로 구분)',t:'tags'}],
+    {k:'next',l:'다음 할 일',t:'text',ph:'예) 다음 주에 엽서 보내기',hint:'만난 뒤 챙길 일을 적으면 홈 화면 "다음 할 일"에 날짜순으로 떠요.'},
+    {k:'nextDate',l:'다음 할 일 날짜',t:'date',hint:'예) 12월 24일. 이 날짜가 지나면 홈 목록에서 사라져요.'},
+    {k:'tags',l:'태그 (쉼표로 구분)',t:'tags',ph:'예) 취업고민, 건강, 신입',hint:'검색창에 "취업고민"만 쳐도 이 태그가 붙은 기록이 모두 모여요.'}],
     title:r=>`${r.date||''} ${peopleNames(r.people)}`,
     dup(n,o,th){
       if(n.date&&n.date===o.date&&(n.people||[]).some(p=>(o.people||[]).includes(p)))return{kind:'겹침',why:'같은 날짜에 같은 멤버를 만난 기록이 있어요'};
@@ -380,6 +381,9 @@ async function uploadPhotos(files,onStep){const ids=[];let i=0;
 
 /* ===== 입력 폼 (설정표로 그려지는 공통 폼) ===== */
 function fieldHtml(f,v){
+  return withHint(f,fieldHtml0(f,v))}
+function withHint(f,h){if(f.ph)h=h.replace(/<(input|textarea) id="f_[^"]*"/,m=>m+` placeholder="${esc(f.ph)}"`);if(f.hint)h=h.replace(/<\/label>$/,`<small class="note hint">${esc(f.hint)}</small></label>`);return h}
+function fieldHtml0(f,v){
   const id='f_'+f.k,lab=`<span>${esc(f.l)}${f.req?' <b>*</b>':''}</span>`;
   if(f.t==='textarea')return`<label class="f">${lab}<textarea id="${id}">${esc(v||'')}</textarea></label>`;
   if(f.t==='select'){const o=S.cfg[f.opts]||[];const opts=(v&&!o.includes(v)?[v,...o]:o);
@@ -397,7 +401,7 @@ function openForm(modKey,rec,afterSave){
   const m=MODULES[modKey],isNew=!rec?.id;rec={...(rec||{})};
   const fs=m.fields;let people=[...(rec.people||[])],photos=[...(rec.photos||[])];
   const dlg=$('#dlg');
-  const shortF=fs.filter(f=>['date','time','select','text','year','tel'].includes(f.t)&&!['talk','next','url','source','address'].includes(f.k));
+  const shortF=fs.filter(f=>['date','time','select','text','year','tel'].includes(f.t)&&!['talk','next','nextDate','url','source','address'].includes(f.k));
   dlg.innerHTML=`<div class="dlg"><header><h4>${esc(m.label)} ${isNew?'새로 쓰기':'고치기'}</h4><button class="btn ghost" id="xClose" aria-label="닫기">닫기</button></header>
   <form class="body" id="frm"><div class="two">${shortF.map(f=>fieldHtml(f,rec[f.k])).join('')}</div>${fs.filter(f=>!shortF.includes(f)).map(f=>fieldHtml(f,rec[f.k])).join('')}<p class="note" id="frmErr"></p></form>
   <footer>${!isNew?'<button class="btn" id="xDel" style="margin-right:auto;color:var(--acc)">삭제</button>':''}<button class="btn" id="xCancel">취소</button><button class="btn pri" id="xSave">저장</button></footer></div>`;
