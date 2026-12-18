@@ -111,6 +111,7 @@ dialog::backdrop{background:rgba(10,12,25,.55)}
 .hint{display:block;margin-top:4px;font-size:13px;font-weight:400}
 #quit{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;color:#fff;text-align:left;padding:11px 14px;border-radius:10px;min-height:44px;font-weight:500;margin-top:auto}#quit:hover{background:rgba(255,255,255,.12)}
 #bye{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);text-align:center;padding:24px;z-index:60}
+dialog.small{width:min(380px,calc(100% - 40px))}
 .grp{margin-bottom:18px}
 .grp h3{display:flex;align-items:center;gap:8px}
 .person{display:flex;justify-content:space-between;gap:10px;align-items:center;cursor:pointer;width:100%;text-align:left;color:inherit}
@@ -127,6 +128,8 @@ dialog::backdrop{background:rgba(10,12,25,.55)}
  .cal .d{min-height:64px}
  .cal .ev{font-size:0;height:6px;padding:0}
  dialog{width:100%;max-width:100%;max-height:100%;height:100%;border-radius:0;margin:0}
+ dialog.small{width:calc(100% - 40px);height:fit-content;max-height:none;border-radius:18px;margin:auto}
+ dialog.small .dlg{height:auto}
  .dlg{max-height:100vh;height:100%}
  .dlg .body{flex:1}
 }
@@ -958,7 +961,12 @@ function curView(){const h=location.hash.slice(1);return VIEWS.find(v=>v.id===h)
 function drawNav(){const v=curView();$('#nav').innerHTML='<h1>학회 활동 노트</h1>'+VIEWS.map(x=>`<a href="#${x.id}" class="${x===v?'on':''}" ${x===v?'aria-current="page"':''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICON[x.id]}</svg>${esc(x.l)}</a>`).join('')+`<button type="button" id="quit" title="앱 종료"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v9"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg>종료</button>`;
   /* 메뉴 이동은 기록을 쌓지 않아서, 설치한 앱에서 "종료"로 창을 닫을 수 있어요 */
   $('#nav').querySelectorAll('a').forEach(a=>a.onclick=e=>{e.preventDefault();location.replace(a.getAttribute('href'))});
-  $('#quit').onclick=quitApp}
+  $('#quit').onclick=askQuit}
+function askQuit(){const dlg=$('#dlg');
+  dlg.innerHTML=`<div class="dlg"><header><h4>앱을 종료할까요?</h4></header><div class="body"><p class="note">입력한 내용은 이 기기에 저장되어 있어요.</p></div><footer><button class="btn" id="xCancel">취소</button><button class="btn pri" id="xQuit">종료</button></footer></div>`;
+  $('#xCancel').onclick=()=>dlg.close();$('#xQuit').onclick=quitApp;
+  dlg.classList.add('small');dlg.addEventListener('close',()=>dlg.classList.remove('small'),{once:true});
+  if(!dlg.open)dlg.showModal();$('#xQuit').focus()}
 function quitApp(){const d=$('#dlg');if(d.open)d.close();
   $('#main').innerHTML='';$('#app').style.display='none';
   try{window.close()}catch(e){}
