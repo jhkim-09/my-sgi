@@ -101,6 +101,13 @@ dialog::backdrop{background:rgba(10,12,25,.55)}
 .cmp dl{margin:0;font-size:14px}.cmp dt{font-weight:700;margin-top:6px}.cmp dd{margin:0;white-space:pre-wrap}
 .pct{font-weight:800;color:var(--acc)}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:500;z-index:50;max-width:calc(100% - 32px)}
+.grow-sheet{display:grid;gap:12px}
+.grow-sheet h5{margin:0 0 8px;font-size:16px;display:flex;gap:8px;align-items:baseline}
+.kv{display:grid;grid-template-columns:5.5em minmax(0,1fr);gap:8px 10px;margin:0}.kv dt{color:var(--mute);font-size:14px;font-weight:700;padding-top:2px}.kv dd{margin:0}
+.mini{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.mini .btn{text-decoration:none;color:inherit;display:inline-flex;align-items:center}
+.att{padding:8px 0;border-top:1px solid var(--line)}.att:first-of-type{border-top:0}.att-h{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline}
+.statgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}.statgrid .num{font-size:22px;font-weight:800}
+.splist{list-style:none;margin:0 0 6px;padding:0}.splist li{display:flex;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}.splist li span{color:var(--mute);font-size:14px;min-width:7em}.splist li button{margin-left:auto;min-height:32px}
 .grp{margin-bottom:18px}
 .grp h3{display:flex;align-items:center;gap:8px}
 .person{display:flex;justify-content:space-between;gap:10px;align-items:center;cursor:pointer;width:100%;text-align:left;color:inherit}
@@ -137,6 +144,8 @@ const DEFAULT_CFG={
   actTypes:['가정방문','개인대화','대면활동','엽서활동','칸나활동','회합참석'],
   meetTypes:['남자부 행사','4부 행사','좌담회','보성회','권창제회','창청스','출동일정','협의일정','기타'],
   positions:['회우','회원','그룹장','지구리더','지부남자부장','지역남자부장'],
+  gyohak:['없음','임용','초급','중급','상급'],
+  attTypes:['보성회','권창제회','좌담회','창청스'],
   cfgVersion:2,
   groups:['화랑반','용두지부','태양지부','청량지부','제기지부'],
   results:['예정','참석','불참','완료'],
@@ -151,7 +160,7 @@ const MODULES={
   activities:{label:'활동 기록',col:'activities',fields:[
     {k:'date',l:'날짜',t:'date',req:1},
     {k:'time',l:'시간',t:'time'},
-    {k:'people',l:'만난 사람',t:'people',req:1},
+    {k:'people',l:'만난 멤버',t:'people',req:1},
     {k:'kind',l:'활동 종류',t:'select',opts:'actTypes'},
     {k:'place',l:'장소',t:'text'},
     {k:'talk',l:'나눈 이야기',t:'textarea',req:1},
@@ -161,7 +170,7 @@ const MODULES={
     {k:'tags',l:'태그 (쉼표로 구분)',t:'tags'}],
     title:r=>`${r.date||''} ${peopleNames(r.people)}`,
     dup(n,o,th){
-      if(n.date&&n.date===o.date&&(n.people||[]).some(p=>(o.people||[]).includes(p)))return{kind:'겹침',why:'같은 날짜에 같은 사람을 만난 기록이 있어요'};
+      if(n.date&&n.date===o.date&&(n.people||[]).some(p=>(o.people||[]).includes(p)))return{kind:'겹침',why:'같은 날짜에 같은 멤버를 만난 기록이 있어요'};
       const s=sim(n.talk,o.talk);if(s>=th)return{kind:'유사',why:`나눈 이야기가 ${Math.round(s*100)}% 비슷해요`};
     }},
   schedules:{label:'일정',col:'schedules',fields:[
@@ -194,10 +203,14 @@ const MODULES={
     dup(n,o,th){
       if(norm(n.source)&&norm(n.source)===norm(o.source)&&n.page&&n.page===o.page&&sim(n.text,o.text)>=0.5)return{kind:'겹침',why:'같은 출전·쪽수의 비슷한 구절이 있어요'};
       const s=sim(n.text,o.text);if(s>=th)return{kind:'유사',why:`본문이 ${Math.round(s*100)}% 비슷해요`}}},
-  people:{label:'사람',col:'people',fields:[
+  people:{label:'멤버',col:'people',fields:[
     {k:'name',l:'이름',t:'text',req:1},
     {k:'group',l:'소속',t:'select',opts:'groups',req:1},
-    {k:'contact',l:'연락처',t:'text'},
+    {k:'position',l:'현재 역직',t:'select',opts:'positions'},
+    {k:'birth',l:'출생연도 (나이 자동 계산)',t:'year'},
+    {k:'gyohak',l:'교학 수준',t:'select',opts:'gyohak'},
+    {k:'contact',l:'연락처',t:'tel'},
+    {k:'address',l:'주소',t:'text'},
     {k:'memo',l:'메모 (근황, 관심사)',t:'textarea'}],
     title:r=>r.name||'',
     dup(n,o){if(norm(n.name)&&norm(n.name)===norm(o.name))return{kind:'겹침',why:'같은 이름이 이미 명부에 있어요'}}}
@@ -216,7 +229,7 @@ const VIEWS=[
  {id:'activities',l:'활동',r:viewActivities},
  {id:'schedule',l:'일정',r:viewSchedule},
  {id:'gosho',l:'어서',r:viewGosho},
- {id:'people',l:'사람',r:viewPeople},
+ {id:'people',l:'멤버',r:viewPeople},
  {id:'settings',l:'설정',r:viewSettings}];
 
 /* ===== 상태 ===== */
@@ -298,7 +311,7 @@ function sim(a,b){a=norm(a);b=norm(b);if(!a||!b)return 0;if(a===b)return 1;
   if(a.length<2||b.length<2)return a===b?1:0;
   const A=bg(a),B=bg(b);let x=0;for(const[g,c]of A)x+=Math.min(c,B.get(g)||0);return 2*x/(a.length-1+b.length-1)}
 const typeColor=t=>{const i=S.cfg.meetTypes.indexOf(t);return COLORS[(i<0?6:i)%COLORS.length]};
-const personName=id=>S.people.get(id)?.name||'(삭제된 사람)';
+const personName=id=>S.people.get(id)?.name||'(삭제된 멤버)';
 function peopleNames(ids){return(ids||[]).map(personName).join(', ')}
 const blobImg=(id,attrs='')=>`<img data-blob="${esc(id)}" ${attrs}>`;
 function toast(msg){const t=document.createElement('div');t.className='toast';t.textContent=msg;document.body.append(t);setTimeout(()=>t.remove(),2600)}
@@ -325,7 +338,7 @@ function findDup(modKey,rec){
   return null}
 function recDl(modKey,r){const m=MODULES[modKey];
   return '<dl>'+m.fields.filter(f=>f.t!=='photos'&&r[f.k]&&(!Array.isArray(r[f.k])||r[f.k].length)).map(f=>`<dt>${esc(f.l)}</dt><dd>${esc(showVal(f,r[f.k]))}</dd>`).join('')+((r.photos||[]).length?`<dt>사진</dt><dd>${r.photos.length}장</dd>`:'')+'</dl>'}
-function showVal(f,v){if(f.t==='people')return peopleNames(v);if(f.t==='tags')return(v||[]).join(', ');if(f.t==='date')return fmtD(v);return v}
+function showVal(f,v){if(f.t==='people')return peopleNames(v);if(f.t==='tags')return(v||[]).join(', ');if(f.t==='date')return fmtD(v);if(f.t==='year')return ageText(v);return v}
 /* 알림창: 추가 / 대체 / 입력 안 함. 여러 건이면 "나머지도 같은 선택" 제공 */
 function askDup(modKey,rec,d,multi){return new Promise(res=>{
   const dlg=$('#dlg');
@@ -374,12 +387,17 @@ function fieldHtml(f,v){
   if(f.t==='people')return`<div class="f" style="margin-bottom:14px"><label class="f" style="margin:0" for="pin">${lab}</label><div class="pp" id="ppSel"></div><input id="pin" placeholder="이름을 입력해 찾거나 새로 등록" autocomplete="off"><div id="ppSug"></div></div>`;
   if(f.t==='photos')return`<div class="f" style="margin-bottom:14px"><span style="display:block;font-size:14px;font-weight:700;color:var(--mute);margin-bottom:4px">${esc(f.l)}</span>${assets?`<div class="photos" id="phList"></div><label class="btn" style="display:inline-flex;align-items:center;margin-top:8px">사진 추가<input type="file" id="phIn" accept="image/*" multiple hidden></label> <span class="note" id="phMsg"></span>`:'<p class="note">이 화면에서는 사진을 올릴 수 없어요.</p>'}</div>`;
   if(f.t==='tags')return`<label class="f">${lab}<input id="${id}" value="${esc((v||[]).join(', '))}"></label>`;
-  return`<label class="f">${lab}<input id="${id}" type="${f.t==='date'?'date':f.t==='time'?'time':'text'}" value="${esc(v||'')}"></label>`}
+  if(f.t==='year')return`<label class="f">${lab}<input id="${id}" type="number" inputmode="numeric" min="1920" max="${new Date().getFullYear()}" placeholder="예) 1990" value="${esc(v||'')}"></label>`;
+  if(f.t==='tel')return`<label class="f">${lab}<input id="${id}" type="tel" inputmode="tel" placeholder="010-0000-0000" value="${esc(v||'')}"></label>`;
+  if(f.t==='time')return`<label class="f">${lab}<input id="${id}" type="time" step="300" value="${esc(v||'')}"></label>`;
+  return`<label class="f">${lab}<input id="${id}" type="${f.t==='date'?'date':'text'}" value="${esc(v||'')}"></label>`}
+/* 시간은 5분 단위로 맞춤 */
+function r5(v){const m=/^(\d{1,2}):(\d{2})/.exec(v||'');if(!m)return v||'';let t=Math.round((+m[1]*60+ +m[2])/5)*5;if(t>=1440)t=1435;return`${pad(Math.floor(t/60))}:${pad(t%60)}`}
 function openForm(modKey,rec,afterSave){
   const m=MODULES[modKey],isNew=!rec?.id;rec={...(rec||{})};
   const fs=m.fields;let people=[...(rec.people||[])],photos=[...(rec.photos||[])];
   const dlg=$('#dlg');
-  const shortF=fs.filter(f=>['date','time','select','text'].includes(f.t)&&!['talk','next','url','source'].includes(f.k));
+  const shortF=fs.filter(f=>['date','time','select','text','year','tel'].includes(f.t)&&!['talk','next','url','source','address'].includes(f.k));
   dlg.innerHTML=`<div class="dlg"><header><h4>${esc(m.label)} ${isNew?'새로 쓰기':'고치기'}</h4><button class="btn ghost" id="xClose" aria-label="닫기">닫기</button></header>
   <form class="body" id="frm"><div class="two">${shortF.map(f=>fieldHtml(f,rec[f.k])).join('')}</div>${fs.filter(f=>!shortF.includes(f)).map(f=>fieldHtml(f,rec[f.k])).join('')}<p class="note" id="frmErr"></p></form>
   <footer>${!isNew?'<button class="btn" id="xDel" style="margin-right:auto;color:var(--acc)">삭제</button>':''}<button class="btn" id="xCancel">취소</button><button class="btn pri" id="xSave">저장</button></footer></div>`;
@@ -395,7 +413,7 @@ function openForm(modKey,rec,afterSave){
     const exact=arr(S.people).some(p=>norm(p.name)===norm(q));
     box.innerHTML=(list.length||q)?`<div class="sugg">${list.map(p=>`<button type="button" data-id="${esc(p.id)}">${esc(p.name)} <span class="note">${esc(p.group||'')}</span></button>`).join('')}${q&&!exact?`<div style="padding:8px 12px;border-top:1px solid var(--line)"><div class="note">"${esc(q)}" 새로 등록 — 소속 선택:</div><div class="pp" style="margin-top:6px">${S.cfg.groups.map(g=>`<button type="button" class="btn sm" data-g="${esc(g)}">${esc(g)}</button>`).join('')}</div></div>`:''}</div>`:'';
     box.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>{people.push(b.dataset.id);$('#pin').value='';box.innerHTML='';drawPeople()});
-    box.querySelectorAll('[data-g]').forEach(b=>b.onclick=async()=>{const p=await put('people',{id:uid(),name:q,group:b.dataset.g});people.push(p.id);$('#pin').value='';box.innerHTML='';drawPeople();toast(`${q} 님을 명부에 등록했어요`)})}
+    box.querySelectorAll('[data-g]').forEach(b=>b.onclick=async()=>{const p=await put('people',{id:uid(),name:q,group:b.dataset.g});people.push(p.id);$('#pin').value='';box.innerHTML='';drawPeople();toast(`${q} 님을 멤버로 등록했어요`)})}
   if(pf){drawPeople();$('#pin').oninput=sugg;$('#pin').onfocus=sugg}
   /* 사진 */
   function drawPh(){const l=$('#phList');if(!l)return;l.innerHTML=photos.map(id=>`<figure>${blobImg(id,'alt="첨부 사진"')}<button type="button" data-id="${esc(id)}" aria-label="사진 빼기">×</button></figure>`).join('');hydrate(l);
@@ -403,10 +421,11 @@ function openForm(modKey,rec,afterSave){
   if($('#phIn')){drawPh();$('#phIn').onchange=async e=>{const files=[...e.target.files];e.target.value='';if(!files.length)return;
     $('#xSave').disabled=true;try{const ids=await uploadPhotos(files,(i,n)=>$('#phMsg').textContent=`올리는 중 ${i}/${n}`);photos.push(...ids);$('#phMsg').textContent='';drawPh()}
     catch(err){$('#phMsg').textContent='사진을 올리지 못했어요'}finally{$('#xSave').disabled=false}}}
+  $('#frm').querySelectorAll('input[type=time]').forEach(i=>i.addEventListener('change',()=>{if(i.value)i.value=r5(i.value)}));
   $('#frm').onsubmit=e=>e.preventDefault();
   $('#xSave').onclick=async()=>{
     const out={...rec,id:rec.id||uid()};
-    for(const f of fs){if(f.t==='people')out.people=people;else if(f.t==='photos')out.photos=photos;else if(f.t==='tags')out[f.k]=$('#f_'+f.k).value.split(',').map(s=>s.trim()).filter(Boolean);else out[f.k]=$('#f_'+f.k).value.trim()}
+    for(const f of fs){if(f.t==='people')out.people=people;else if(f.t==='photos')out.photos=photos;else if(f.t==='tags')out[f.k]=$('#f_'+f.k).value.split(',').map(s=>s.trim()).filter(Boolean);else if(f.t==='time')out[f.k]=r5($('#f_'+f.k).value);else out[f.k]=$('#f_'+f.k).value.trim()}
     const miss=fs.filter(f=>f.req&&(Array.isArray(out[f.k])?!out[f.k].length:!out[f.k])).map(f=>f.l);
     if(miss.length){$('#frmErr').textContent=`꼭 채워 주세요: ${miss.join(', ')}`;$('#frmErr').style.color='var(--acc)';return}
     close();
@@ -439,7 +458,7 @@ function viewHome(){
   const recent=arr(S.activities).sort(byDateDesc).slice(0,5);
   const todo=arr(S.activities).filter(a=>a.next&&a.nextDate&&a.nextDate>=t).sort((a,b)=>a.nextDate.localeCompare(b.nextDate)).slice(0,5);
   return`<div class="hero"><div>${esc(fmtD(t))}</div><div class="big">이번 주 일정 ${up.length}건</div>
-  <div class="row"><button class="btn acc" data-new="activities">활동 기록하기</button><button class="btn" data-new="schedules">일정 추가</button><button class="btn" data-new="people">사람 등록</button></div></div>
+  <div class="row"><button class="btn acc" data-new="activities">활동 기록하기</button><button class="btn" data-new="schedules">일정 추가</button><button class="btn" data-new="people">멤버 등록</button></div></div>
   <div class="grid2"><section><h3>다가오는 7일</h3>${up.length?`<div class="list">${up.map(schCard).join('')}</div>`:'<div class="empty">7일 안에 잡힌 일정이 없어요</div>'}
   ${todo.length?`<h3>다음 할 일</h3><div class="list">${todo.map(a=>`<button class="card act" data-act="${esc(a.id)}"><div><div class="meta">${esc(fmtD(a.nextDate))} · ${esc(peopleNames(a.people))}</div><div>${esc(a.next)}</div></div></button>`).join('')}</div>`:''}</section>
   <section><h3>최근 활동</h3>${recent.length?`<div class="list">${recent.map(actCard).join('')}</div>`:'<div class="empty">아직 기록이 없어요. "활동 기록하기"로 첫 기록을 남겨 보세요</div>'}</section></div>`}
@@ -465,11 +484,11 @@ function viewActivities(){const f=S.f,list=filteredActs();
   else{const g=new Map();for(const a of list){const k=(a.date||'').slice(0,7);if(!g.has(k))g.set(k,[]);g.get(k).push(a)}
     body=[...g].map(([k,v])=>`<div class="grp"><h3>${k?esc(k.replace('-','년 ')+'월'):'날짜 없음'} <span class="chip">${v.length}</span></h3><div class="list">${v.map(actCard).join('')}</div></div>`).join('')}
   return`<h2>활동 기록</h2>
-  <div class="bar"><input class="grow" id="aq" placeholder="내용·사람·장소·태그 검색" value="${esc(f.q)}"><button class="btn pri" data-new="activities">새 기록</button><button class="btn" id="aEx">엑셀로 내보내기</button></div>
+  <div class="bar"><input class="grow" id="aq" placeholder="내용·멤버·장소·태그 검색" value="${esc(f.q)}"><button class="btn pri" data-new="activities">새 기록</button><button class="btn" id="aEx">엑셀로 내보내기</button></div>
   <div class="bar">
    <label style="flex:1 1 140px"><span class="note">시작일</span><input type="date" id="aFrom" value="${esc(f.from)}"></label>
    <label style="flex:1 1 140px"><span class="note">종료일</span><input type="date" id="aTo" value="${esc(f.to)}"></label>
-   <label style="flex:1 1 140px"><span class="note">만난 사람</span><select id="aP"><option value="">전체</option>${ppl.map(p=>`<option value="${esc(p.id)}" ${p.id===f.person?'selected':''}>${esc(p.name)} (${esc(p.group||'')})</option>`).join('')}</select></label>
+   <label style="flex:1 1 140px"><span class="note">만난 멤버</span><select id="aP"><option value="">전체</option>${ppl.map(p=>`<option value="${esc(p.id)}" ${p.id===f.person?'selected':''}>${esc(p.name)} (${esc(p.group||'')})</option>`).join('')}</select></label>
    <label style="flex:1 1 140px"><span class="note">소속</span><select id="aG"><option value="">전체</option>${S.cfg.groups.map(g=>`<option ${g===f.group?'selected':''}>${esc(g)}</option>`).join('')}</select></label>
    <label style="flex:1 1 140px"><span class="note">활동 종류</span><select id="aK"><option value="">전체</option>${S.cfg.actTypes.map(g=>`<option ${g===f.kind?'selected':''}>${esc(g)}</option>`).join('')}</select></label>
   </div>
@@ -664,28 +683,82 @@ function bindGosho(){const g=S.g;
   bindCards($('#main'));
   $('#gEx').onclick=()=>exportXlsx('어서스피치',[['구절',rowsOf('gosho',filteredGosho())]])}
 
-/* ===== 화면: 사람 ===== */
-function viewPeople(){const q=norm(S.pq);
-  const cnt=new Map(),last=new Map();for(const a of S.activities.values())for(const id of a.people||[]){cnt.set(id,(cnt.get(id)||0)+1);if((a.date||'')>(last.get(id)||''))last.set(id,a.date)}
-  const ppl=arr(S.people).filter(p=>!q||norm(p.name+p.group+(p.memo||'')).includes(q)).sort((a,b)=>a.name.localeCompare(b.name,'ko'));
-  const groups=[...S.cfg.groups,...new Set(ppl.map(p=>p.group||'소속 없음').filter(g=>!S.cfg.groups.includes(g)))];
-  return`<h2>사람 명부</h2><div class="bar"><input class="grow" id="pq" placeholder="이름·소속·메모 검색" value="${esc(S.pq)}"><button class="btn pri" data-new="people">사람 등록</button><button class="btn" id="pEx">엑셀로 내보내기</button></div>
+/* ===== 화면: 멤버 (명부 + 인재육성표) ===== */
+const TRACK_ACTS=['엽서활동','대면활동','개인대화','가정방문'];
+function ageText(y){y=parseInt(y,10);if(!y)return'';return`${new Date().getFullYear()-y}세 (${y}년생)`}
+const ageShort=y=>{y=parseInt(y,10);return y?`${new Date().getFullYear()-y}세`:''};
+const sortMembers=ps=>ps.sort((a,b)=>{const gi=g=>{const i=S.cfg.groups.indexOf(g);return i<0?99:i};
+  const pi=x=>{const i=S.cfg.positions.indexOf(x);return i<0?-1:i};
+  return gi(a.group)-gi(b.group)||pi(b.position)-pi(a.position)||a.name.localeCompare(b.name,'ko')});
+/* 출석(직접 기록한 날짜)과 활동(활동 메뉴에서 자동 계산) 집계 */
+function attOf(p,t){const ds=[...new Set((p.att||{})[t]||[])].sort().reverse();return{n:ds.length,last:ds[0]||'',dates:ds}}
+function actStats(){const m=new Map();
+  for(const a of S.activities.values()){if(a.deleted||!TRACK_ACTS.includes(a.kind))continue;
+    for(const id of a.people||[]){const o=m.get(id)||{};const k=o[a.kind]||{n:0,last:''};k.n++;if((a.date||'')>k.last)k.last=a.date||'';o[a.kind]=k;m.set(id,o)}}
+  return m}
+const shortD=s=>{if(!s)return'';const d=parseD(s);return`${String(d.getFullYear()).slice(2)}.${d.getMonth()+1}.${d.getDate()}`};
+const cntCell=c=>c&&c.n?`${c.n}회<div class="note">${esc(shortD(c.last))}</div>`:'<span class="note">0</span>';
+function memberRows(ps){const st=actStats();return ps.map(p=>{const o={'이름':p.name,'소속':p.group||'','현재 역직':p.position||'','출생연도':p.birth||'','나이':ageShort(p.birth),'교학':p.gyohak||'','연락처':p.contact||'','주소':p.address||''};
+  for(const t of S.cfg.attTypes){const a=attOf(p,t);o[t+' 횟수']=a.n;o[t+' 최근']=a.last}
+  const s=st.get(p.id)||{};for(const k of TRACK_ACTS){o[k+' 횟수']=s[k]?.n||0;o[k+' 최근']=s[k]?.last||''}
+  o['기타 만남']=(p.special||[]).slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(x=>`${x.date} ${x.name}`).join(' / ');
+  o['메모']=p.memo||'';return o})}
+function viewPeople(){const q=norm(S.pq),mode=S.pmode||'list',gf=S.pgroup||'';
+  const ppl=sortMembers(arr(S.people).filter(p=>(!gf||(p.group||'소속 없음')===gf)&&(!q||norm([p.name,p.group,p.position,p.gyohak,p.contact,p.address,p.memo].join(' ')).includes(q))));
+  const groups=[...S.cfg.groups,...new Set(arr(S.people).map(p=>p.group||'소속 없음').filter(g=>!S.cfg.groups.includes(g)))];
+  const st=mode==='grow'?actStats():null;
+  const table=ps=>mode==='list'
+   ?`<div class="wrap"><table class="stack"><thead><tr><th>이름</th><th>현재 역직</th><th>나이</th><th>교학</th><th>연락처</th><th>주소</th></tr></thead><tbody>${ps.map(p=>`<tr class="click" data-person="${esc(p.id)}"><td><strong>${esc(p.name)}</strong></td><td>${esc(p.position||'')}</td><td>${esc(ageShort(p.birth))}</td><td>${esc(p.gyohak||'')}</td><td>${esc(p.contact||'')}</td><td>${esc(p.address||'')}</td></tr>`).join('')}</tbody></table></div>`
+   :`<div class="wrap"><table class="stack"><thead><tr><th>이름</th><th>역직</th><th>교학</th>${S.cfg.attTypes.map(t=>`<th>${esc(t)}</th>`).join('')}${TRACK_ACTS.map(k=>`<th>${esc(k.replace('활동',''))}</th>`).join('')}</tr></thead><tbody>${ps.map(p=>{const s=st.get(p.id)||{};return`<tr class="click" data-person="${esc(p.id)}"><td><strong>${esc(p.name)}</strong></td><td>${esc(p.position||'')}</td><td>${esc(p.gyohak||'')}</td>${S.cfg.attTypes.map(t=>`<td>${cntCell(attOf(p,t))}</td>`).join('')}${TRACK_ACTS.map(k=>`<td>${cntCell(s[k])}</td>`).join('')}</tr>`}).join('')}</tbody></table></div>`;
+  return`<h2>멤버</h2>
+  <div class="tabs" role="tablist"><button role="tab" data-pm="list" class="${mode==='list'?'on':''}" aria-selected="${mode==='list'}">멤버 명부</button><button role="tab" data-pm="grow" class="${mode==='grow'?'on':''}" aria-selected="${mode==='grow'}">인재육성표</button></div>
+  <div class="bar"><input class="grow" id="pq" placeholder="이름·역직·연락처·주소·메모 검색" value="${esc(S.pq)}"><select id="pG" style="flex:0 1 160px"><option value="">소속 전체</option>${groups.map(g=>`<option ${g===gf?'selected':''}>${esc(g)}</option>`).join('')}</select><button class="btn pri" data-new="people">멤버 등록</button><button class="btn" id="pEx">엑셀로 내보내기</button></div>
+  ${mode==='grow'?'<p class="note">회합 출석은 멤버를 눌러 날짜를 기록하고, 엽서·대면·개인대화·가정방문은 활동 기록에서 자동으로 세어요.</p>':''}
   ${S.people.size?groups.map(g=>{const ps=ppl.filter(p=>(p.group||'소속 없음')===g);if(!ps.length)return'';
-   return`<div class="grp"><h3>${esc(g)} <span class="chip">${ps.length}명</span></h3><div class="list">${ps.map(p=>`<button class="card person" data-person="${esc(p.id)}"><div><strong>${esc(p.name)}</strong>${p.memo?`<div class="note">${esc(p.memo.slice(0,60))}</div>`:''}</div><div class="note" style="text-align:right">활동 ${cnt.get(p.id)||0}회${last.get(p.id)?`<br>최근 ${esc(fmtD(last.get(p.id)))}`:''}</div></button>`).join('')}</div></div>`}).join(''):'<div class="empty">명부가 비어 있어요. 활동을 기록할 때 이름을 입력하면 바로 등록할 수도 있어요</div>'}`}
-function openPerson(p){const acts=arr(S.activities).filter(a=>(a.people||[]).includes(p.id)).sort(byDateDesc);const dlg=$('#dlg');
-  dlg.innerHTML=`<div class="dlg"><header><h4>${esc(p.name)} <span class="chip">${esc(p.group||'')}</span></h4><button class="btn ghost" id="xClose">닫기</button></header>
-  <div class="body">${p.contact?`<p>연락처: ${esc(p.contact)}</p>`:''}${p.memo?`<p style="white-space:pre-wrap">${esc(p.memo)}</p>`:''}<h3>함께한 활동 ${acts.length}건</h3>${acts.length?`<div class="list">${acts.map(actCard).join('')}</div>`:'<p class="note">아직 기록이 없어요</p>'}</div>
-  <footer><button class="btn" id="xNewAct">이 사람과 활동 기록</button><button class="btn pri" id="xEdit">정보 고치기</button></footer></div>`;
-  $('#xClose').onclick=()=>dlg.close();$('#xEdit').onclick=()=>{dlg.close();openForm('people',p)};
-  $('#xNewAct').onclick=()=>{dlg.close();openForm('activities',{date:today(),people:[p.id]})};
+   return`<div class="grp"><h3>${esc(g)} <span class="chip">${ps.length}명</span></h3>${table(ps)}</div>`}).join('')||'<div class="empty">찾는 멤버가 없어요</div>':'<div class="empty">명부가 비어 있어요. "멤버 등록"을 누르거나, 활동을 기록할 때 이름을 입력하면 바로 등록돼요</div>'}`}
+async function copyText(t){try{await navigator.clipboard.writeText(t)}catch(e){const x=document.createElement('textarea');x.value=t;document.body.append(x);x.select();try{document.execCommand('copy')}catch(_){}x.remove()}toast('복사했어요')}
+function openPerson(p){const dlg=$('#dlg'),id=p.id;
+  const acts=arr(S.activities).filter(a=>(a.people||[]).includes(id)).sort(byDateDesc);
+  const st=actStats().get(id)||{};const tel=(p.contact||'').replace(/[^\d+]/g,'');
+  const sp=(p.special||[]).map((x,i)=>({...x,i})).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  dlg.innerHTML=`<div class="dlg"><header><h4>${esc(p.name)} <span class="chip">${esc(p.group||'')}</span>${p.position?` <span class="chip">${esc(p.position)}</span>`:''}</h4><button class="btn ghost" id="xClose">닫기</button></header>
+  <div class="body grow-sheet">
+  <section class="card"><h5>기본 정보</h5><dl class="kv">
+   <dt>나이</dt><dd>${esc(ageText(p.birth))||'<span class="note">미입력</span>'}</dd>
+   <dt>교학</dt><dd>${esc(p.gyohak||'')||'<span class="note">미입력</span>'}</dd>
+   <dt>전화번호</dt><dd>${p.contact?`${esc(p.contact)}<div class="mini"><a class="btn sm" href="tel:${esc(tel)}">전화 걸기</a><button class="btn sm" data-copy="${esc(p.contact)}">복사</button></div>`:'<span class="note">미입력</span>'}</dd>
+   <dt>주소</dt><dd>${p.address?`${esc(p.address)}<div class="mini"><a class="btn sm" target="_blank" rel="noopener" href="https://map.naver.com/p/search/${encodeURIComponent(p.address)}">네이버 지도</a><a class="btn sm" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.address)}">구글 지도</a><button class="btn sm" data-copy="${esc(p.name)}">이름 복사</button></div><div class="note">지도에서 즐겨찾기에 저장할 때 이름을 붙여 넣으면 돼요.</div>`:'<span class="note">미입력</span>'}</dd>
+   ${p.memo?`<dt>메모</dt><dd style="white-space:pre-wrap">${esc(p.memo)}</dd>`:''}</dl></section>
+  <section class="card"><h5>회합 참석</h5>${S.cfg.attTypes.map(t=>{const a=attOf(p,t);return`<div class="att"><div class="att-h"><strong>${esc(t)}</strong> <span>누적 ${a.n}회</span>${a.last?` <span class="note">최근 ${esc(fmtD(a.last))}${a.last.slice(0,4)!==String(new Date().getFullYear())?' '+a.last.slice(0,4):''}</span>`:''}</div>
+   <div class="listed">${a.dates.map(d=>`<span class="chip">${esc(shortD(d))}<button data-attrm="${esc(t)}" data-d="${esc(d)}" aria-label="${esc(d)} 빼기">×</button></span>`).join('')}</div>
+   <div class="bar" style="margin:4px 0 0"><input type="date" id="ad_${esc(t)}" value="${today()}" style="flex:0 1 180px"><button class="btn sm" data-attadd="${esc(t)}">참석 기록</button></div></div>`}).join('')}</section>
+  <section class="card"><h5>활동 <span class="note">활동 기록에서 자동 계산</span></h5><div class="statgrid">${TRACK_ACTS.map(k=>`<div><div class="note">${esc(k)}</div><div class="num">${st[k]?.n||0}회</div><div class="note">${st[k]?.last?'최근 '+esc(fmtD(st[k].last)):'기록 없음'}</div></div>`).join('')}</div></section>
+  <section class="card"><h5>기타 특별한 만남</h5>${sp.length?`<ul class="splist">${sp.map(x=>`<li><span>${esc(fmtD(x.date))}${x.date&&x.date.slice(0,4)!==String(new Date().getFullYear())?' '+esc(x.date.slice(0,4)):''}</span> ${esc(x.name)}<button class="btn sm ghost" data-sprm="${x.i}" aria-label="빼기">×</button></li>`).join('')}</ul>`:'<p class="note">아직 없어요. 예) 본부 간부와 면담, 특별 회합</p>'}
+   <div class="bar" style="margin:4px 0 0"><input type="date" id="spD" value="${today()}" style="flex:0 1 180px"><input id="spN" class="grow" placeholder="만남 이름"><button class="btn sm" id="spAdd">추가</button></div></section>
+  <section><h5>함께한 활동 ${acts.length}건</h5>${acts.length?`<div class="list">${acts.slice(0,30).map(actCard).join('')}</div>`:'<p class="note">아직 기록이 없어요</p>'}</section>
+  </div>
+  <footer><button class="btn" id="xNewAct">이 멤버와 활동 기록</button><button class="btn pri" id="xEdit">정보 고치기</button></footer></div>`;
+  const save=async(ch,msg)=>{const cur=S.people.get(id);const r=await put('people',{...cur,...ch(cur)});if(msg)toast(msg);const sc=dlg.querySelector('.body').scrollTop;openPerson(r);dlg.querySelector('.body').scrollTop=sc};
+  $('#xClose').onclick=()=>dlg.close();$('#xEdit').onclick=()=>{dlg.close();openForm('people',S.people.get(id))};
+  $('#xNewAct').onclick=()=>{dlg.close();openForm('activities',{date:today(),people:[id]})};
   dlg.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{dlg.close();openDetail('activities',S.activities.get(b.dataset.act))});
-  dlg.showModal()}
+  dlg.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>copyText(b.dataset.copy));
+  dlg.querySelectorAll('[data-attadd]').forEach(b=>b.onclick=()=>{const t=b.dataset.attadd,d=document.getElementById('ad_'+t).value;if(!d){toast('날짜를 골라 주세요');return}
+    if(attOf(S.people.get(id),t).dates.includes(d)){toast('이미 기록된 날짜예요');return}
+    save(c=>({att:{...(c.att||{}),[t]:[...((c.att||{})[t]||[]),d]}}),`${t} 참석을 기록했어요`)});
+  dlg.querySelectorAll('[data-attrm]').forEach(b=>b.onclick=()=>{const t=b.dataset.attrm,d=b.dataset.d;save(c=>({att:{...(c.att||{}),[t]:((c.att||{})[t]||[]).filter(x=>x!==d)}}))});
+  $('#spAdd').onclick=()=>{const d=$('#spD').value,n=$('#spN').value.trim();if(!n){toast('만남 이름을 적어 주세요');return}save(c=>({special:[...(c.special||[]),{date:d,name:n}]}),'기록했어요')};
+  $('#spN').onkeydown=e=>{if(e.key==='Enter')$('#spAdd').click()};
+  dlg.querySelectorAll('[data-sprm]').forEach(b=>b.onclick=()=>{const i=+b.dataset.sprm;save(c=>({special:(c.special||[]).filter((_,j)=>j!==i)}))});
+  if(!dlg.open)dlg.showModal()}
 function bindPeople(){$('#pq').oninput=e=>{S.pq=e.target.value;rerenderKeep('#pq')};
+  $('#pG').onchange=e=>{S.pgroup=e.target.value;render()};
+  document.querySelectorAll('[data-pm]').forEach(b=>b.onclick=()=>{S.pmode=b.dataset.pm;render()});
   document.querySelectorAll('[data-person]').forEach(b=>b.onclick=()=>openPerson(S.people.get(b.dataset.person)));
-  $('#pEx').onclick=()=>exportXlsx('사람명부',[['사람명부',rowsOf('people',arr(S.people).sort((a,b)=>(a.group||'').localeCompare(b.group||'')||a.name.localeCompare(b.name,'ko')))]])}
+  $('#pEx').onclick=()=>exportXlsx('멤버_인재육성표',[['멤버명부',memberRows(sortMembers(arr(S.people)))]])}
 
 /* ===== 화면: 설정 ===== */
-const LISTS=[['actTypes','활동 종류'],['meetTypes','회합종류'],['groups','소속'],['results','참석 여부'],['goshoKinds','자료 종류'],['positions','역직']];
+const LISTS=[['actTypes','활동 종류'],['meetTypes','회합종류'],['groups','소속'],['results','참석 여부'],['goshoKinds','자료 종류'],['positions','역직'],['gyohak','교학 수준'],['attTypes','인재육성표 출석 회합']];
 function viewSettings(){
   return`<h2>설정</h2><div class="grid2"><section>${LISTS.map(([k,l])=>`<div class="card" style="margin-bottom:12px"><strong>${esc(l)}</strong><div class="listed">${S.cfg[k].map((v,i)=>`<span class="chip">${k==='meetTypes'?`<span class="dot" style="background:${typeColor(v)}"></span>`:''}${esc(v)}<button data-rm="${k}" data-i="${i}" aria-label="${esc(v)} 빼기">×</button></span>`).join('')}</div>
   <div class="bar" style="margin:0"><input class="grow" id="add_${k}" placeholder="새 항목"><button class="btn sm" data-add="${k}">추가</button></div></div>`).join('')}
@@ -708,7 +781,7 @@ function viewSettings(){
   <div class="card" style="margin-bottom:12px"><strong>PIN 잠금</strong>
   <p class="note">${S.pin?'설정됨. 앱을 열 때와 동기화할 때 PIN을 물어요.':'앱을 열 때와 동기화할 때 4~8자리 숫자를 묻게 할 수 있어요.'}</p>
   <div class="bar" style="margin:0"><input id="pinNew" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" placeholder="새 PIN (4~8자리 숫자)" style="flex:1 1 160px"><button class="btn sm" id="pinSet">${S.pin?'PIN 바꾸기':'PIN 설정'}</button>${S.pin?'<button class="btn sm" id="pinOff">PIN 끄기</button>':''}</div><p class="note" id="pinMsg"></p></div>
-  <div class="card" style="margin-bottom:12px"><strong>내보내기</strong><p class="note">활동·일정(회합종류별 시트 포함)·사람 명부를 엑셀 파일 하나로 받아요.</p><button class="btn pri" id="exAll">전체 엑셀로 내보내기</button></div>
+  <div class="card" style="margin-bottom:12px"><strong>내보내기</strong><p class="note">활동·일정(회합종류별 시트 포함)·멤버 명부·인재육성표를 엑셀 파일 하나로 받아요.</p><button class="btn pri" id="exAll">전체 엑셀로 내보내기</button></div>
   <div class="card"><strong>백업과 복원</strong><p class="note">모든 기록을 파일 하나(JSON)로 받아 두고, 필요할 때 다시 불러올 수 있어요. 사진은 이 기기에 남아 있고, 파일에는 사진 위치만 담겨요.</p>
   <div class="bar"><button class="btn" id="bk">백업 파일 받기</button><label class="btn" style="display:inline-flex;align-items:center">백업 불러오기<input type="file" id="rs" accept=".json,application/json" hidden></label></div><p class="note" id="rsMsg"></p></div></section></div>`}
 function bindSettings(){
@@ -735,7 +808,7 @@ function bindSettings(){
   $('#exAll').onclick=()=>{const all=arr(S.schedules).sort((a,b)=>(a.date+(a.start||'')).localeCompare(b.date+(b.start||'')));
     const sh=[['활동기록',rowsOf('activities',arr(S.activities).sort(byDateDesc))],['일정 전체',rowsOf('schedules',all)]];
     for(const t of S.cfg.meetTypes)sh.push(['일정-'+t,rowsOf('schedules',all.filter(x=>x.type===t))]);
-    sh.push(['사람명부',rowsOf('people',arr(S.people))]);sh.push(['어서·스피치',rowsOf('gosho',arr(S.gosho))]);exportXlsx('학회활동_전체',sh)};
+    sh.push(['멤버명부',memberRows(sortMembers(arr(S.people)))]);sh.push(['어서·스피치',rowsOf('gosho',arr(S.gosho))]);exportXlsx('학회활동_전체',sh)};
   $('#bk').onclick=async()=>{
     const data={app:'학회 활동 노트',version:2,savedAt:new Date().toISOString(),config:S.cfg,activities:arr(S.activities),schedules:arr(S.schedules),people:arr(S.people),gosho:arr(S.gosho||new Map())};
     await downloads.save({filename:`학회활동_백업_${today()}.json`,data:JSON.stringify(data)});toast('백업 파일을 저장했어요')};
