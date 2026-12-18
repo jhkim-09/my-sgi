@@ -444,8 +444,20 @@ function openForm(modKey,rec,afterSave){
 function openDetail(modKey,rec){const m=MODULES[modKey],dlg=$('#dlg');
   dlg.innerHTML=`<div class="dlg"><header><h4>${esc(m.title(rec))}</h4><button class="btn ghost" id="xClose">닫기</button></header>
   <div class="body">${recDl(modKey,rec)}${(rec.photos||[]).length?`<div class="gallery" style="margin-top:12px">${rec.photos.map(id=>blobImg(id,'alt="첨부 사진"')).join('')}</div>`:''}</div>
-  <footer><button class="btn pri" id="xEdit">고치기</button></footer></div>`;
-  $('#xClose').onclick=()=>dlg.close();$('#xEdit').onclick=()=>{dlg.close();openForm(modKey,rec)};dlg.showModal()}
+  <footer>${modKey==='schedules'&&batchOf(rec).length>1?`<button class="btn" id="xBatch" style="margin-right:auto;color:var(--acc)">같은 행사표 일정 ${batchOf(rec).length}건 모두 삭제</button>`:''}<button class="btn pri" id="xEdit">고치기</button></footer></div>`;
+  $('#xClose').onclick=()=>dlg.close();$('#xEdit').onclick=()=>{dlg.close();openForm(modKey,rec)};
+  if($('#xBatch'))$('#xBatch').onclick=()=>askBatchDel(rec);
+  dlg.showModal()}
+/* 한 번에 등록한 행사표 일정 묶음: 등록 묶음 표시(batch), 예전 기록은 같은 원본 사진으로 묶어요 */
+function batchKey(r){return r.batch||((r.photos||[]).length?'ph:'+[...r.photos].sort().join(','):'')}
+function batchOf(rec){const k=batchKey(rec);return k?arr(S.schedules).filter(r=>batchKey(r)===k):[]}
+function askBatchDel(rec){const list=batchOf(rec).sort((a,b)=>(a.date+(a.start||'')).localeCompare(b.date+(b.start||'')));const dlg=$('#dlg');
+  dlg.innerHTML=`<div class="dlg"><header><h4>같은 행사표 일정 ${list.length}건 삭제</h4></header><div class="body"><p>이 행사표로 한꺼번에 등록한 아래 일정을 모두 지울까요? 동기화하면 다른 기기에서도 지워져요.</p>
+  <ul class="splist">${list.map(r=>`<li><span>${esc(fmtD(r.date))} ${esc(r.start||'')}</span> ${esc(r.title||'')}</li>`).join('')}</ul></div>
+  <footer><button class="btn" id="xCancel">취소</button><button class="btn pri" id="xGo" style="background:var(--acc);border-color:var(--acc)">${list.length}건 모두 삭제</button></footer></div>`;
+  $('#xCancel').onclick=()=>dlg.close();
+  $('#xGo').onclick=async()=>{dlg.close();const now=Date.now();const ts=list.map(r=>({id:r.id,deleted:true,updatedAt:now}));for(const t of ts)S.schedules.set(t.id,t);try{await L.putMany('schedules',ts)}catch(e){}render();toast(`일정 ${list.length}건을 지웠어요`)};
+  if(!dlg.open)dlg.showModal()}
 
 /* ===== 내보내기 ===== */
 let xlsxP=null;
@@ -613,7 +625,8 @@ function reviewImport(rows,files,skipped=0){const dlg=$('#dlg');const ty=S.cfg.m
     $('#rvSave').disabled=true;let img=[];
     if(files.length&&assets){$('#rvMsg').textContent='원본 사진을 보관하는 중…';try{img=await uploadPhotos(files)}catch(e){img=[]}}
     dlg.close();
-    const recs=pick.map(r=>({id:uid(),date:r.date,start:r.start,end:r.end,type:r.type,title:r.title.trim(),place:r.place.trim(),target:r.target.trim(),result:'예정',note:'',photos:img}));
+    const batch='imp-'+Date.now().toString(36);
+    const recs=pick.map(r=>({id:uid(),batch,date:r.date,start:r.start,end:r.end,type:r.type,title:r.title.trim(),place:r.place.trim(),target:r.target.trim(),result:'예정',note:'',photos:img}));
     try{const n=await saveMany('schedules',recs);toast(`일정 ${n}건을 저장했어요`);S.sch.month=recs[0].date.slice(0,7)}catch(e){}
     render()};
   dlg.showModal()}
