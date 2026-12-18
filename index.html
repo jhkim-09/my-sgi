@@ -146,6 +146,7 @@ dialog.small{width:min(380px,calc(100% - 40px))}
 <dialog id="dlg"></dialog>
 <script>
 {
+const APP_VERSION='2026.12.18-14';
 /* ===== 기본 설정 (설정 화면에서 바꿀 수 있는 목록들) ===== */
 const DEFAULT_CFG={
   actTypes:['가정방문','개인대화','대면활동','엽서활동','칸나활동','회합참석'],
@@ -844,10 +845,12 @@ function viewSettings(){
   <p class="note">${S.pin?'설정됨. 앱을 열 때와 동기화할 때 PIN을 물어요.':'앱을 열 때와 동기화할 때 4~8자리 숫자를 묻게 할 수 있어요.'}</p>
   <div class="bar" style="margin:0"><input id="pinNew" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" placeholder="새 PIN (4~8자리 숫자)" style="flex:1 1 160px"><button class="btn sm" id="pinSet">${S.pin?'PIN 바꾸기':'PIN 설정'}</button>${S.pin?'<button class="btn sm" id="pinOff">PIN 끄기</button>':''}</div><p class="note" id="pinMsg"></p></div>
   ${sampleCount()?`<div class="card" style="margin-bottom:12px"><strong>샘플 데이터</strong><p class="note">처음 쓰는 분을 위해 넣어 둔 예시가 ${sampleCount()}건 있어요. 둘러보셨으면 한 번에 지울 수 있어요.</p><button class="btn" id="smpDel">샘플 모두 지우기</button></div>`:''}
+  <div class="card" style="margin-bottom:12px"><strong>앱 업데이트</strong><p class="note">지금 버전: ${APP_VERSION}. 인터넷이 될 때 앱을 열면 보통 새 버전으로 자동으로 바뀌어요. 바로 확인하려면 눌러 주세요. 기록은 그대로 남아요.</p><button class="btn" id="updGo">새 버전 확인</button> <span class="note" id="updMsg"></span></div>
   <div class="card" style="margin-bottom:12px"><strong>내보내기</strong><p class="note">활동·일정(회합종류별 시트 포함)·멤버 명부·인재육성표를 엑셀 파일 하나로 받아요.</p><button class="btn pri" id="exAll">전체 엑셀로 내보내기</button></div>
   <div class="card"><strong>백업과 복원</strong><p class="note">모든 기록을 파일 하나(JSON)로 받아 두고, 필요할 때 다시 불러올 수 있어요. 사진은 이 기기에 남아 있고, 파일에는 사진 위치만 담겨요.</p>
   <div class="bar"><button class="btn" id="bk">백업 파일 받기</button><label class="btn" style="display:inline-flex;align-items:center">백업 불러오기<input type="file" id="rs" accept=".json,application/json" hidden></label></div><p class="note" id="rsMsg"></p></div></section></div>`}
 function bindSettings(){
+  if($('#updGo'))$('#updGo').onclick=()=>checkUpdate(true);
   if($('#smpDel'))$('#smpDel').onclick=()=>{if($('#smpDel').dataset.sure)clearSamples();else{$('#smpDel').dataset.sure=1;$('#smpDel').textContent='한 번 더 누르면 지워요'}};
   document.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{const k=b.dataset.rm;S.cfg[k]=S.cfg[k].filter((_,i)=>i!==+b.dataset.i);saveCfg();render()});
   document.querySelectorAll('[data-add]').forEach(b=>{const k=b.dataset.add,inp=$('#add_'+k);const go=()=>{const v=inp.value.trim();if(!v||S.cfg[k].includes(v))return;S.cfg[k]=[...S.cfg[k],v];saveCfg();render()};b.onclick=go;inp.onkeydown=e=>{if(e.key==='Enter')go()}});
@@ -1022,6 +1025,20 @@ async function installApp(){
   const dlg=$('#dlg');dlg.innerHTML=`<div class="dlg"><header><h4>앱 아이콘 만들기</h4><button class="btn ghost" id="xClose">닫기</button></header><div class="body">${steps}<p class="note">한 번 만들면 다음부터는 아이콘만 누르면 열리고, 인터넷이 없어도 돼요.</p></div></div>`;
   $('#xClose').onclick=()=>dlg.close();dlg.showModal()}
 
+/* ===== 앱 업데이트 확인: 서버의 index.html 버전과 비교 ===== */
+async function checkUpdate(manual){const msg=t=>{if(manual&&$('#updMsg'))$('#updMsg').textContent=t};
+  if(!navigator.onLine){msg('인터넷에 연결되어 있지 않아요');return}
+  msg('확인 중…');
+  try{const r=await fetch('index.html?v='+Date.now(),{cache:'no-store'});const t=await r.text();const v=/APP_VERSION='([^']+)'/.exec(t)?.[1];
+    if(!v){msg('확인하지 못했어요');return}
+    if(v===APP_VERSION){msg('최신 버전이에요');return}
+    const reg=await navigator.serviceWorker?.getRegistration();try{await reg?.update()}catch(e){}
+    if(manual){msg('새 버전을 받는 중…');try{const c=await caches.keys();await Promise.all(c.map(k=>caches.delete(k)))}catch(e){}location.reload();return}
+    showUpdateBar(v)}catch(e){msg('확인하지 못했어요. 잠시 후 다시 눌러 주세요')}}
+function showUpdateBar(v){if($('#updBar'))return;const b=document.createElement('div');b.id='updBar';b.className='toast';b.style.cssText+='display:flex;gap:10px;align-items:center;bottom:96px';
+  b.innerHTML=`<span>새 버전(${esc(v)})이 있어요</span><button class="btn sm pri" id="updNow">지금 업데이트</button><button class="btn sm ghost" id="updLater" style="color:inherit">나중에</button>`;document.body.append(b);
+  $('#updNow').onclick=async()=>{try{const c=await caches.keys();await Promise.all(c.map(k=>caches.delete(k)))}catch(e){}location.reload()};$('#updLater').onclick=()=>b.remove()}
+
 /* ===== 시작 ===== */
 render();
 (async()=>{
@@ -1037,6 +1054,7 @@ render();
   if(S.pin){$('#app').style.visibility='hidden';await askPin('PIN을 넣어 주세요',true);$('#app').style.visibility=''}
   render();
   if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+  if(location.protocol.startsWith('http'))setTimeout(()=>checkUpdate(false),3000);
 })();
 addEventListener('online',()=>render());addEventListener('offline',()=>render());
 }
