@@ -146,7 +146,7 @@ dialog.small{width:min(380px,calc(100% - 40px))}
 <dialog id="dlg"></dialog>
 <script>
 {
-const APP_VERSION='2026.12.18-19';
+const APP_VERSION='2026.12.18-20';
 /* ===== 기본 설정 (설정 화면에서 바꿀 수 있는 목록들) ===== */
 const DEFAULT_CFG={
   actTypes:['가정방문','개인대화','대면활동','엽서활동','칸나활동','회합참석'],
@@ -658,10 +658,10 @@ const gThemes=()=>[...new Set(goshoPool().flatMap(g=>g.themes||[]))].sort((a,b)=
 function filteredGosho(){const g=S.g,q=norm(g.q);
   return goshoPool().filter(x=>(g.kind==='전체'||x.kind===g.kind)&&(!g.theme||(x.themes||[]).includes(g.theme))&&(!q||norm([x.text,x.source,x.page,(x.themes||[]).join(' '),(x.keywords||[]).join(' '),x.useFor,x.memo].join(' ')).includes(q)))
     .sort((a,b)=>(a.source||'').localeCompare(b.source||'','ko')||(parseInt(a.page)||0)-(parseInt(b.page)||0))}
-function goshoCard(x,why){return`<button class="card act" ${x.authorUid?'data-sg':'data-gosho'}="${esc(x.id)}" style="grid-template-columns:minmax(0,1fr)"><div>
+function goshoCard(x,why){const have=x.authorUid&&arr(S.gosho).some(o=>sim(o.text,x.text)>=0.97);return`<button class="card act" ${x.authorUid?'data-sg':'data-gosho'}="${esc(x.id)}" style="grid-template-columns:minmax(0,1fr)"><div>
   ${why?`<div class="warnbox" style="margin-bottom:8px">${esc(why)}</div>`:''}
   <div style="white-space:pre-wrap">${esc(x.text||'')}</div>
-  <div class="meta" style="margin-top:6px">${esc(x.kind||'')} · ${esc(MODULES.gosho.title(x))} ${(x.themes||[]).map(t=>`<span class="chip">${esc(t)}</span>`).join(' ')}</div>
+  <div class="meta" style="margin-top:6px">${have?'<span class="chip">내 자료실에 있음</span> ':''}${esc(x.kind||'')} · ${esc(MODULES.gosho.title(x))} ${(x.themes||[]).map(t=>`<span class="chip">${esc(t)}</span>`).join(' ')}</div>
   ${x.useFor?`<div class="meta">이런 때: ${esc(x.useFor)}</div>`:''}</div></button>`}
 function viewGosho(){const g=S.g,list=filteredGosho(),th=gThemes();const shown=list.slice(0,200);
   const sh=g.src==='shared';
@@ -782,7 +782,7 @@ function bindGosho(){const g=S.g;
   if($('#gPaste')){$('#gPaste').onclick=openPaste;$('#gImg').onclick=openGoshoImage;$('#gFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)importGoshoFile(f)}}
   document.querySelectorAll('[data-gsrc]').forEach(b=>b.onclick=()=>{g.src=b.dataset.gsrc;g.theme='';render();
     if(g.src==='shared'&&fbOn()&&fbUser&&navigator.onLine&&Date.now()-(S.sharedAt||0)>10*60000)refreshShared(false)});
-  if($('#sgNew'))$('#sgNew').onclick=()=>withFb(async()=>{openForm('gosho',{kind:g.kind!=='전체'?g.kind:'어서'},null,{shared:true,save:o=>withFb(async()=>{const d=sharedDup(o);if(d&&!confirm(`${Math.round(d.s*100)}% 비슷한 구절이 이미 있어요. 그래도 올릴까요?`))return;await fbCreate(o);toast('공용 자료실에 올렸어요');render()})})});
+  if($('#sgNew'))$('#sgNew').onclick=()=>withFb(async()=>{openForm('gosho',{kind:g.kind!=='전체'?g.kind:'어서'},null,{shared:true,save:o=>withFb(async()=>{const d=sharedDup(o);if(d&&d.s>=0.97){toast('같은 구절이 이미 공용 자료실에 있어서 올리지 않았어요');return}if(d&&!confirm(`${Math.round(d.s*100)}% 비슷한 구절이 이미 있어요. 그래도 올릴까요?`))return;await fbCreate(o);toast('공용 자료실에 올렸어요');render()})})});
   if(g.src==='shared')bindShared();
   $('#gAskGo').onclick=askGosho;$('#gAsk').onkeydown=e=>{if(e.key==='Enter')askGosho()};
   bindCards($('#main'));
@@ -842,6 +842,7 @@ async function refreshShared(manual){if(!fbOn())return;if(!navigator.onLine){if(
 function sharedDup(x){const th=(S.cfg.threshold||70)/100;for(const o of S.shared.values()){const s=sim(x.text,o.text);if(s>=th)return{o,s}}return null}
 async function uploadToShared(x){if(!fbOn()){toast('공용 자료실이 아직 연결되지 않았어요');return}
   await withFb(async()=>{if(!S.sharedAt)await fbFetchAll();const d=sharedDup(x);
+    if(d&&d.s>=0.97){toast('같은 구절이 이미 공용 자료실에 있어서 올리지 않았어요');return}
     if(d&&!confirm(`공용 자료실에 ${Math.round(d.s*100)}% 비슷한 구절이 이미 있어요.\n\n"${String(d.o.text).slice(0,80)}…"\n\n그래도 올릴까요?`))return;
     await fbCreate(x);toast('공용 자료실에 올렸어요');render()})}
 function openShared(x){const dlg=$('#dlg');const mine=fbUser&&x.authorUid===fbUser.uid;
@@ -849,7 +850,7 @@ function openShared(x){const dlg=$('#dlg');const mine=fbUser&&x.authorUid===fbUs
   <div class="body">${recDl('gosho',x)}<p class="note">올린 사람: ${esc(x.authorName||'알 수 없음')}${mine?' (나)':''}${x.updatedAt?` · ${esc(new Date(x.updatedAt).toLocaleDateString('ko-KR'))}`:''}</p></div>
   <footer>${canEdit(x)?'<button class="btn" id="xDel2" style="color:var(--acc)">삭제</button><button class="btn" id="xEditS">고치기</button>':''}<button class="btn pri" id="xTake">내 자료실로 가져오기</button></footer></div>`;
   $('#xClose').onclick=()=>dlg.close();
-  $('#xTake').onclick=async()=>{dlg.close();const r=await saveWithCheck('gosho',{id:uid(),...pickShared(x),memo:'공용 자료실에서 가져옴'},true);if(r)toast('내 자료실에 넣었어요');render()};
+  $('#xTake').onclick=async()=>{dlg.close();if(arr(S.gosho).some(o=>sim(o.text,x.text)>=0.97)){toast('같은 구절이 이미 내 자료실에 있어요');return}const r=await saveWithCheck('gosho',{id:uid(),...pickShared(x),memo:'공용 자료실에서 가져옴'},true);if(r)toast('내 자료실에 넣었어요');render()};
   if($('#xEditS'))$('#xEditS').onclick=()=>{dlg.close();openForm('gosho',{...x},null,{shared:true,save:o=>withFb(async()=>{await fbUpdate(x.id,o);toast('고쳤어요');render()})})};
   bindDel('#xDel2',()=>{dlg.close();withFb(async()=>{await fbDelete(x.id);toast('삭제했어요');render()})});
   if(!dlg.open)dlg.showModal()}
