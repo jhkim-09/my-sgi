@@ -325,7 +325,7 @@ const byDateDesc=(a,b)=>(b.date||'').localeCompare(a.date||'')||(b.time||b.start
 
 /* ===== 저장 ===== */
 async function put(col,rec){
-  const now=Date.now();rec={...rec,updatedAt:now,createdAt:rec.createdAt||now};delete rec.deleted;
+  const now=Date.now();rec={...rec,updatedAt:now,createdAt:rec.createdAt>1?rec.createdAt:now};delete rec.deleted;delete rec.sample;
   for(const k in rec)if(rec[k]===undefined)delete rec[k];
   S[col].set(rec.id,rec);
   try{await L.put(col,rec)}
@@ -727,7 +727,7 @@ function viewPeople(){const q=norm(S.pq),mode=S.pmode||'list',gf=S.pgroup||'';
   <div class="tabs" role="tablist"><button role="tab" data-pm="list" class="${mode==='list'?'on':''}" aria-selected="${mode==='list'}">멤버 명부</button><button role="tab" data-pm="grow" class="${mode==='grow'?'on':''}" aria-selected="${mode==='grow'}">인재육성표</button></div>
   <div class="bar"><input class="grow" id="pq" placeholder="이름·역직·연락처·주소·메모 검색" value="${esc(S.pq)}"><select id="pG" style="flex:0 1 160px"><option value="">소속 전체</option>${groups.map(g=>`<option ${g===gf?'selected':''}>${esc(g)}</option>`).join('')}</select><button class="btn pri" data-new="people">멤버 등록</button><button class="btn" id="pEx">엑셀로 내보내기</button></div>
   ${mode==='grow'?'<p class="note">회합 출석은 멤버를 눌러 날짜를 기록하고, 엽서·대면·개인대화·가정방문은 활동 기록에서 자동으로 세어요.</p>':''}
-  ${S.people.size?groups.map(g=>{const ps=ppl.filter(p=>(p.group||'소속 없음')===g);if(!ps.length)return'';
+  ${arr(S.people).length?groups.map(g=>{const ps=ppl.filter(p=>(p.group||'소속 없음')===g);if(!ps.length)return'';
    return`<div class="grp"><h3>${esc(g)} <span class="chip">${ps.length}명</span></h3>${table(ps)}</div>`}).join('')||'<div class="empty">찾는 멤버가 없어요</div>':'<div class="empty">명부가 비어 있어요. "멤버 등록"을 누르거나, 활동을 기록할 때 이름을 입력하면 바로 등록돼요</div>'}`}
 async function copyText(t){try{await navigator.clipboard.writeText(t)}catch(e){const x=document.createElement('textarea');x.value=t;document.body.append(x);x.select();try{document.execCommand('copy')}catch(_){}x.remove()}toast('복사했어요')}
 function openPerson(p){const dlg=$('#dlg'),id=p.id;
@@ -794,10 +794,12 @@ function viewSettings(){
   <div class="card" style="margin-bottom:12px"><strong>PIN 잠금</strong>
   <p class="note">${S.pin?'설정됨. 앱을 열 때와 동기화할 때 PIN을 물어요.':'앱을 열 때와 동기화할 때 4~8자리 숫자를 묻게 할 수 있어요.'}</p>
   <div class="bar" style="margin:0"><input id="pinNew" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" placeholder="새 PIN (4~8자리 숫자)" style="flex:1 1 160px"><button class="btn sm" id="pinSet">${S.pin?'PIN 바꾸기':'PIN 설정'}</button>${S.pin?'<button class="btn sm" id="pinOff">PIN 끄기</button>':''}</div><p class="note" id="pinMsg"></p></div>
+  ${sampleCount()?`<div class="card" style="margin-bottom:12px"><strong>샘플 데이터</strong><p class="note">처음 쓰는 분을 위해 넣어 둔 예시가 ${sampleCount()}건 있어요. 둘러보셨으면 한 번에 지울 수 있어요.</p><button class="btn" id="smpDel">샘플 모두 지우기</button></div>`:''}
   <div class="card" style="margin-bottom:12px"><strong>내보내기</strong><p class="note">활동·일정(회합종류별 시트 포함)·멤버 명부·인재육성표를 엑셀 파일 하나로 받아요.</p><button class="btn pri" id="exAll">전체 엑셀로 내보내기</button></div>
   <div class="card"><strong>백업과 복원</strong><p class="note">모든 기록을 파일 하나(JSON)로 받아 두고, 필요할 때 다시 불러올 수 있어요. 사진은 이 기기에 남아 있고, 파일에는 사진 위치만 담겨요.</p>
   <div class="bar"><button class="btn" id="bk">백업 파일 받기</button><label class="btn" style="display:inline-flex;align-items:center">백업 불러오기<input type="file" id="rs" accept=".json,application/json" hidden></label></div><p class="note" id="rsMsg"></p></div></section></div>`}
 function bindSettings(){
+  if($('#smpDel'))$('#smpDel').onclick=()=>{if($('#smpDel').dataset.sure)clearSamples();else{$('#smpDel').dataset.sure=1;$('#smpDel').textContent='한 번 더 누르면 지워요'}};
   document.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{const k=b.dataset.rm;S.cfg[k]=S.cfg[k].filter((_,i)=>i!==+b.dataset.i);saveCfg();render()});
   document.querySelectorAll('[data-add]').forEach(b=>{const k=b.dataset.add,inp=$('#add_'+k);const go=()=>{const v=inp.value.trim();if(!v||S.cfg[k].includes(v))return;S.cfg[k]=[...S.cfg[k],v];saveCfg();render()};b.onclick=go;inp.onkeydown=e=>{if(e.key==='Enter')go()}});
   document.querySelectorAll('[data-rrm]').forEach(b=>b.onclick=()=>{S.cfg.rules=(S.cfg.rules||[]).filter((_,i)=>i!==+b.dataset.rrm);saveCfg();render()});
@@ -935,6 +937,18 @@ let rT;function soon(){clearTimeout(rT);rT=setTimeout(render,60)}
 $('#dlg').addEventListener('close',()=>soon());
 addEventListener('hashchange',()=>{render();scrollTo(0,0)});
 
+/* ===== 샘플: 처음 여는 기기에만 한 번 넣어요 =====
+   updatedAt을 아주 오래된 값(1)으로 두어서, 다른 기기에서 샘플을 지웠다면 동기화 때 지운 쪽이 이깁니다 */
+const SAMPLE_COLS=['people','activities','schedules','gosho'];
+async function seedSamples(){
+  if(await L.get('meta','seeded'))return;
+  const empty=SAMPLE_COLS.every(c=>!S[c].size);
+  if(empty){try{const r=await fetch('sample.json',{cache:'no-cache'});if(r.ok){const d=await r.json();
+    for(const c of SAMPLE_COLS){const recs=(d[c]||[]).map(x=>({...x,sample:true,createdAt:1,updatedAt:1}));if(!recs.length)continue;await L.putMany(c,recs);for(const x of recs)S[c].set(x.id,x)}}}catch(e){return}}
+  await L.put('meta',{id:'seeded',at:Date.now()})}
+const sampleCount=()=>SAMPLE_COLS.reduce((n,c)=>n+arr(S[c]).filter(r=>r.sample).length,0);
+async function clearSamples(){for(const c of SAMPLE_COLS)for(const r of arr(S[c]).filter(r=>r.sample)){const t={id:r.id,deleted:true,updatedAt:Date.now()};S[c].set(r.id,t);await L.put(c,t)}render();toast('샘플을 지웠어요')}
+
 /* ===== 시작 ===== */
 render();
 (async()=>{
@@ -942,6 +956,7 @@ render();
     for(const col of['activities','schedules','people','gosho']){S[col]=new Map((await L.all(col)).map(r=>[r.id,r]))}
     const cfg=await L.get('meta','config');if(cfg){const{id,updatedAt,...c}=cfg;S.cfg={...DEFAULT_CFG,...c};S.cfgAt=updatedAt||0;
       if((c.cfgVersion||1)<2){const mt=[...S.cfg.meetTypes];for(const t of['권창제회','창청스'])if(!mt.includes(t))mt.splice(Math.max(0,mt.indexOf('출동일정')),0,t);S.cfg.meetTypes=mt;S.cfg.rules=[...(S.cfg.rules||[]),{kw:'권창제',type:'권창제회'},{kw:'창청스',type:'창청스'}];S.cfg.cfgVersion=2;await saveCfg()}}
+    await seedSamples();
     const pin=await L.get('meta','pin');S.pin=pin||null;const ls=await L.get('meta','sync');S.lastSync=ls?.at||0;
     const ai=await L.get('meta','ai');if(ai){const{id,...a}=ai;S.ai={...S.ai,...a}}
     if(navigator.storage?.persist)navigator.storage.persist().catch(()=>{});
