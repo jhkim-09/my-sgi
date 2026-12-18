@@ -50,7 +50,36 @@
  ],
  "schedules": [
   {
+   "id": "sample-sch-1",
+   "batch": "sample-2026-12",
+   "date": "2026-12-01",
+   "start": "07:00",
+   "end": "",
+   "type": "창제회",
+   "title": "서울2방면 남자부 아침창제회",
+   "place": "온라인",
+   "target": "",
+   "result": "예정",
+   "note": "샘플 일정 (12월 동대문권 행사표) · 매주 월~금 07시",
+   "photos": []
+  },
+  {
+   "id": "sample-sch-2",
+   "batch": "sample-2026-12",
+   "date": "2026-12-03",
+   "start": "21:00",
+   "end": "",
+   "type": "창제회",
+   "title": "남자부 권스피치 창제회",
+   "place": "소강당",
+   "target": "",
+   "result": "예정",
+   "note": "샘플 일정 (12월 동대문권 행사표)",
+   "photos": []
+  },
+  {
    "id": "sample-sch-3",
+   "batch": "sample-2026-12",
    "date": "2026-12-05",
    "start": "15:00",
    "end": "",
@@ -60,11 +89,11 @@
    "target": "",
    "result": "예정",
    "note": "샘플 일정 (12월 동대문권 행사표)",
-   "photos": [],
-   "batch": "sample-2026-12"
+   "photos": []
   },
   {
    "id": "sample-sch-4",
+   "batch": "sample-2026-12",
    "date": "2026-12-06",
    "start": "11:00",
    "end": "",
@@ -74,11 +103,53 @@
    "target": "",
    "result": "예정",
    "note": "샘플 일정 (12월 동대문권 행사표) · 11시, 15시",
-   "photos": [],
-   "batch": "sample-2026-12"
+   "photos": []
+  },
+  {
+   "id": "sample-sch-5",
+   "batch": "sample-2026-12",
+   "date": "2026-12-07",
+   "start": "21:00",
+   "end": "",
+   "type": "창제회",
+   "title": "남자부 권연찬 창제회",
+   "place": "소강당",
+   "target": "",
+   "result": "예정",
+   "note": "샘플 일정 (12월 동대문권 행사표)",
+   "photos": []
+  },
+  {
+   "id": "sample-sch-6",
+   "batch": "sample-2026-12",
+   "date": "2026-12-10",
+   "start": "21:00",
+   "end": "",
+   "type": "창제회",
+   "title": "남자부 권스피치 창제회",
+   "place": "소강당",
+   "target": "",
+   "result": "예정",
+   "note": "샘플 일정 (12월 동대문권 행사표)",
+   "photos": []
+  },
+  {
+   "id": "sample-sch-7",
+   "batch": "sample-2026-12",
+   "date": "2026-12-13",
+   "start": "09:00",
+   "end": "",
+   "type": "창제회",
+   "title": "화랑반 권정의창제회",
+   "place": "사자후",
+   "target": "",
+   "result": "예정",
+   "note": "샘플 일정 (12월 동대문권 행사표)",
+   "photos": []
   },
   {
    "id": "sample-sch-8",
+   "batch": "sample-2026-12",
    "date": "2026-12-13",
    "start": "12:30",
    "end": "",
@@ -88,11 +159,67 @@
    "target": "전회원",
    "result": "예정",
    "note": "샘플 일정 (12월 동대문권 행사표)",
-   "photos": [],
-   "batch": "sample-2026-12"
+   "photos": []
+  },
+  {
+   "id": "sample-sch-9",
+   "batch": "sample-2026-12",
+   "date": "2026-12-14",
+   "start": "20:00",
+   "end": "",
+   "type": "협의일정",
+   "title": "방면운영회의 · 권미래본부회의",
+   "place": "",
+   "target": "",
+   "result": "예정",
+   "note": "샘플 일정 (12월 동대문권 행사표)",
+   "photos": []
+  },
+  {
+   "id": "sample-sch-10",
+   "batch": "sample-2026-12",
+   "date": "2026-12-14",
+   "start": "21:00",
+   "end": "",
+   "type": "창제회",
+   "title": "남자부 권연찬 창제회",
+   "place": "소강당",
+   "target": "",
+   "result": "예정",
+   "note": "샘플 일정 (12월 동대문권 행사표)",
+   "photos": []
+  },
+  {
+   "id": "sample-sch-11",
+   "batch": "sample-2026-12",
+   "date": "2026-12-15",
+   "start": "19:30",
+   "end": "",
+   "type": "협의일정",
+   "title": "권/지역/지부 확대 운영회의",
+   "place": "",
+   "target": "",
+   "result": "예정",
+   "note": "샘플 일정 (12월 동대문권 행사표)",
+   "photos": []
+  },
+  {
+   "id": "sample-sch-12",
+   "batch": "sample-2026-12",
+   "date": "2026-12-15",
+   "start": "21:00",
+   "end": "",
+   "type": "협의일정",
+   "title": "사제서원회의",
+   "place": "회의실",
+   "target": "",
+   "result": "예정",
+   "note": "샘플 일정 (12월 동대문권 행사표)",
+   "photos": []
   },
   {
    "id": "sample-sch-13",
+   "batch": "sample-2026-12",
    "date": "2026-12-17",
    "start": "19:30",
    "end": "",
@@ -102,11 +229,25 @@
    "target": "전회원",
    "result": "예정",
    "note": "샘플 일정 (12월 동대문권 행사표)",
-   "photos": [],
-   "batch": "sample-2026-12"
+   "photos": []
+  },
+  {
+   "id": "sample-sch-14",
+   "batch": "sample-2026-12",
+   "date": "2026-12-17",
+   "start": "21:00",
+   "end": "21:30",
+   "type": "창제회",
+   "title": "남자부 미니 권창제회",
+   "place": "소강당",
+   "target": "",
+   "result": "예정",
+   "note": "샘플 일정 (12월 동대문권 행사표)",
+   "photos": []
   },
   {
    "id": "sample-sch-15",
+   "batch": "sample-2026-12",
    "date": "2026-12-19",
    "start": "",
    "end": "",
@@ -116,11 +257,25 @@
    "target": "",
    "result": "예정",
    "note": "샘플 일정 (12월 동대문권 행사표)",
-   "photos": [],
-   "batch": "sample-2026-12"
+   "photos": []
+  },
+  {
+   "id": "sample-sch-16",
+   "batch": "sample-2026-12",
+   "date": "2026-12-20",
+   "start": "09:00",
+   "end": "",
+   "type": "창제회",
+   "title": "화랑반 권정의창제회",
+   "place": "사자후",
+   "target": "",
+   "result": "예정",
+   "note": "샘플 일정 (12월 동대문권 행사표)",
+   "photos": []
   },
   {
    "id": "sample-sch-17",
+   "batch": "sample-2026-12",
    "date": "2026-12-20",
    "start": "12:00",
    "end": "",
@@ -130,11 +285,11 @@
    "target": "",
    "result": "예정",
    "note": "샘플 일정 (12월 동대문권 행사표)",
-   "photos": [],
-   "batch": "sample-2026-12"
+   "photos": []
   },
   {
    "id": "sample-sch-18",
+   "batch": "sample-2026-12",
    "date": "2026-12-20",
    "start": "13:00",
    "end": "",
@@ -144,11 +299,11 @@
    "target": "",
    "result": "예정",
    "note": "샘플 일정 (12월 동대문권 행사표)",
-   "photos": [],
-   "batch": "sample-2026-12"
+   "photos": []
   },
   {
    "id": "sample-sch-19",
+   "batch": "sample-2026-12",
    "date": "2026-12-20",
    "start": "14:00",
    "end": "",
@@ -158,11 +313,11 @@
    "target": "",
    "result": "예정",
    "note": "샘플 일정 (12월 동대문권 행사표)",
-   "photos": [],
-   "batch": "sample-2026-12"
+   "photos": []
   },
   {
    "id": "sample-sch-20",
+   "batch": "sample-2026-12",
    "date": "2026-12-20",
    "start": "15:00",
    "end": "",
@@ -172,8 +327,35 @@
    "target": "",
    "result": "예정",
    "note": "샘플 일정 (12월 동대문권 행사표)",
-   "photos": [],
-   "batch": "sample-2026-12"
+   "photos": []
+  },
+  {
+   "id": "sample-sch-21",
+   "batch": "sample-2026-12",
+   "date": "2026-12-21",
+   "start": "21:00",
+   "end": "",
+   "type": "창제회",
+   "title": "남자부 권연찬 창제회",
+   "place": "소강당",
+   "target": "",
+   "result": "예정",
+   "note": "샘플 일정 (12월 동대문권 행사표)",
+   "photos": []
+  },
+  {
+   "id": "sample-sch-22",
+   "batch": "sample-2026-12",
+   "date": "2026-12-24",
+   "start": "21:00",
+   "end": "",
+   "type": "창제회",
+   "title": "남자부 2026 마무리 권창제회",
+   "place": "소강당",
+   "target": "",
+   "result": "예정",
+   "note": "샘플 일정 (12월 동대문권 행사표)",
+   "photos": []
   }
  ],
  "gosho": [
