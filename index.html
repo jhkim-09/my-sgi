@@ -448,8 +448,9 @@ function openForm(modKey,rec,afterSave){
 function openDetail(modKey,rec){const m=MODULES[modKey],dlg=$('#dlg');
   dlg.innerHTML=`<div class="dlg"><header><h4>${esc(m.title(rec))}</h4><button class="btn ghost" id="xClose">닫기</button></header>
   <div class="body">${recDl(modKey,rec)}${(rec.photos||[]).length?`<div class="gallery" style="margin-top:12px">${rec.photos.map(id=>blobImg(id,'alt="첨부 사진"')).join('')}</div>`:''}</div>
-  <footer>${modKey==='schedules'&&batchOf(rec).length>1?`<button class="btn" id="xBatch" style="margin-right:auto;color:var(--acc)">같은 행사표 일정 ${batchOf(rec).length}건 모두 삭제</button>`:''}<button class="btn pri" id="xEdit">고치기</button></footer></div>`;
+  <footer>${modKey==='schedules'&&batchOf(rec).length>1?`<button class="btn" id="xBatch" style="margin-right:auto;color:var(--acc)">같은 행사표 일정 ${batchOf(rec).length}건 모두 삭제</button>`:''}<button class="btn" id="xDel2" style="color:var(--acc)">삭제</button><button class="btn pri" id="xEdit">고치기</button></footer></div>`;
   $('#xClose').onclick=()=>dlg.close();$('#xEdit').onclick=()=>{dlg.close();openForm(modKey,rec)};
+  bindDel('#xDel2',()=>{dlg.close();del(m.col,rec.id);toast('삭제했어요')});
   if($('#xBatch'))$('#xBatch').onclick=()=>askBatchDel(rec);
   dlg.showModal()}
 /* 한 번에 등록한 행사표 일정 묶음: 등록 묶음 표시(batch), 예전 기록은 같은 원본 사진으로 묶어요 */
@@ -462,6 +463,9 @@ function askBatchDel(rec){const list=batchOf(rec).sort((a,b)=>(a.date+(a.start||
   $('#xCancel').onclick=()=>dlg.close();
   $('#xGo').onclick=async()=>{dlg.close();const now=Date.now();const ts=list.map(r=>({id:r.id,deleted:true,updatedAt:now}));for(const t of ts)S.schedules.set(t.id,t);try{await L.putMany('schedules',ts)}catch(e){}render();toast(`일정 ${list.length}건을 지웠어요`)};
   if(!dlg.open)dlg.showModal()}
+
+/* 삭제 버튼: 한 번 누르면 확인 문구로 바뀌고, 한 번 더 누르면 삭제 */
+function bindDel(sel,go){const b=$(sel);if(!b)return;const orig=b.textContent;b.onclick=()=>{if(b.dataset.sure)go();else{b.dataset.sure=1;b.textContent='한 번 더 누르면 삭제';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent=orig}},4000)}}}
 
 /* ===== 내보내기 ===== */
 let xlsxP=null;
@@ -769,10 +773,11 @@ function openPerson(p){const dlg=$('#dlg'),id=p.id;
    <div class="bar" style="margin:4px 0 0"><input type="date" id="spD" value="${today()}" style="flex:0 1 180px"><input id="spN" class="grow" placeholder="만남 이름"><button class="btn sm" id="spAdd">추가</button></div></section>
   <section><h5>함께한 활동 ${acts.length}건</h5>${acts.length?`<div class="list">${acts.slice(0,30).map(actCard).join('')}</div>`:'<p class="note">아직 기록이 없어요</p>'}</section>
   </div>
-  <footer><button class="btn" id="xNewAct">이 멤버와 활동 기록</button><button class="btn pri" id="xEdit">정보 고치기</button></footer></div>`;
+  <footer><button class="btn" id="xDel2" style="margin-right:auto;color:var(--acc)">멤버 삭제</button><button class="btn" id="xNewAct">이 멤버와 활동 기록</button><button class="btn pri" id="xEdit">정보 고치기</button></footer></div>`;
   const save=async(ch,msg)=>{const cur=S.people.get(id);const r=await put('people',{...cur,...ch(cur)});if(msg)toast(msg);const sc=dlg.querySelector('.body').scrollTop;openPerson(r);dlg.querySelector('.body').scrollTop=sc};
   $('#xClose').onclick=()=>dlg.close();$('#xEdit').onclick=()=>{dlg.close();openForm('people',S.people.get(id))};
   $('#xNewAct').onclick=()=>{dlg.close();openForm('activities',{date:today(),people:[id]})};
+  bindDel('#xDel2',()=>{dlg.close();del('people',id);toast('멤버를 삭제했어요. 함께한 활동 기록은 남아 있어요')});
   dlg.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{dlg.close();openDetail('activities',S.activities.get(b.dataset.act))});
   dlg.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>copyText(b.dataset.copy));
   dlg.querySelectorAll('[data-attadd]').forEach(b=>b.onclick=()=>{const t=b.dataset.attadd,d=document.getElementById('ad_'+t).value;if(!d){toast('날짜를 골라 주세요');return}
