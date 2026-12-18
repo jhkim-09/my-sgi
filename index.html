@@ -990,7 +990,7 @@ async function clearSamples(){for(const c of SAMPLE_COLS)for(const r of arr(S[c]
 
 /* ===== 앱 아이콘 설치 ===== */
 let installEvt=null;
-const isApp=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const isApp=()=>!!window.matchMedia?.('(display-mode: standalone)')?.matches||navigator.standalone===true;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e});
 addEventListener('appinstalled',()=>{installEvt=null;toast('앱 아이콘을 만들었어요');render()});
 const APP_URL='https://jhkim-09.github.io/my-sgi/';
