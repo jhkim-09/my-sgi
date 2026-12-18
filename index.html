@@ -466,7 +466,7 @@ function viewHome(){
   const recent=arr(S.activities).sort(byDateDesc).slice(0,5);
   const todo=arr(S.activities).filter(a=>a.next&&a.nextDate&&a.nextDate>=t).sort((a,b)=>a.nextDate.localeCompare(b.nextDate)).slice(0,5);
   return`<div class="hero"><div>${esc(fmtD(t))}</div><div class="big">이번 주 일정 ${up.length}건</div>
-  <div class="row"><button class="btn acc" data-new="activities">활동 기록하기</button><button class="btn" data-new="schedules">일정 추가</button><button class="btn" data-new="people">멤버 등록</button></div></div>
+  <div class="row"><button class="btn acc" data-new="activities">활동 기록하기</button><button class="btn" data-new="schedules">일정 추가</button><button class="btn" data-new="people">멤버 등록</button>${isApp()?'':'<button class="btn" id="instBtn">휴대폰·PC에 앱 아이콘 만들기</button>'}</div></div>
   <div class="grid2"><section><h3>다가오는 7일</h3>${up.length?`<div class="list">${up.map(schCard).join('')}</div>`:'<div class="empty">7일 안에 잡힌 일정이 없어요</div>'}
   ${todo.length?`<h3>다음 할 일</h3><div class="list">${todo.map(a=>`<button class="card act" data-act="${esc(a.id)}"><div><div class="meta">${esc(fmtD(a.nextDate))} · ${esc(peopleNames(a.people))}</div><div>${esc(a.next)}</div></div></button>`).join('')}</div>`:''}</section>
   <section><h3>최근 활동</h3>${recent.length?`<div class="list">${recent.map(actCard).join('')}</div>`:'<div class="empty">아직 기록이 없어요. "활동 기록하기"로 첫 기록을 남겨 보세요</div>'}</section></div>`}
@@ -953,6 +953,7 @@ const BIND={gosho:bindGosho,activities:bindActivities,schedule:bindSchedule,peop
 let loadNote='';
 function render(){drawNav();const v=curView();
   $('#main').innerHTML=(loadNote?`<div class="warnbox">${esc(loadNote)}</div>`:'')+v.r();
+  if($('#instBtn'))$('#instBtn').onclick=installApp;
   document.querySelectorAll('[data-new]').forEach(b=>b.onclick=()=>{const k=b.dataset.new;openForm(k,k==='activities'?{date:today()}:k==='schedules'?{date:today(),type:S.sch.tab!=='전체'?S.sch.tab:''}:k==='gosho'?{kind:S.g.kind!=='전체'?S.g.kind:'어서'}:{})});
   document.querySelectorAll('#main [data-act]').forEach(b=>b.onclick=()=>openDetail('activities',S.activities.get(b.dataset.act)));
   document.querySelectorAll('#main [data-sch]').forEach(b=>b.onclick=()=>openDetail('schedules',S.schedules.get(b.dataset.sch)));
@@ -973,6 +974,24 @@ async function seedSamples(){
   await L.put('meta',{id:'seeded',at:Date.now()})}
 const sampleCount=()=>SAMPLE_COLS.reduce((n,c)=>n+arr(S[c]).filter(r=>r.sample).length,0);
 async function clearSamples(){for(const c of SAMPLE_COLS)for(const r of arr(S[c]).filter(r=>r.sample)){const t={id:r.id,deleted:true,updatedAt:Date.now()};S[c].set(r.id,t);await L.put(c,t)}render();toast('샘플을 지웠어요')}
+
+/* ===== 앱 아이콘 설치 ===== */
+let installEvt=null;
+const isApp=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e});
+addEventListener('appinstalled',()=>{installEvt=null;toast('앱 아이콘을 만들었어요');render()});
+const APP_URL='https://jhkim-09.github.io/my-sgi/';
+async function installApp(){
+  if(installEvt){installEvt.prompt();try{await installEvt.userChoice}catch(e){}installEvt=null;return}
+  const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1),sam=/SamsungBrowser/.test(ua),and=/Android/.test(ua);
+  const local=location.protocol==='file:';
+  const steps=local?`<p>지금은 내려받은 파일로 열려 있어서 아이콘을 만들 수 없어요. 아래 주소를 ${ios?'사파리':'크롬'}에서 열고 이 버튼을 다시 눌러 주세요.</p><p><a href="${APP_URL}">${APP_URL}</a></p>`
+   :ios?`<ol><li>사파리 아래쪽의 <b>공유 버튼</b>(네모에 위쪽 화살표)을 누르세요.</li><li><b>홈 화면에 추가</b>를 누르세요.</li><li>오른쪽 위 <b>추가</b>를 누르면 홈 화면에 "활동노트" 아이콘이 생겨요.</li></ol><p class="note">사파리가 아닌 다른 앱(카카오톡 등) 안에서 열었다면, 먼저 사파리로 열어 주세요.</p>`
+   :sam?`<ol><li>아래쪽 <b>메뉴(≡)</b>를 누르세요.</li><li><b>현재 페이지 추가 → 홈 화면</b>을 누르세요.</li></ol>`
+   :and?`<ol><li>크롬 오른쪽 위 <b>메뉴(⋮)</b>를 누르세요.</li><li><b>앱 설치</b> 또는 <b>홈 화면에 추가</b>를 누르세요.</li><li><b>설치</b>를 누르면 홈 화면과 앱 목록에 "활동노트" 아이콘이 생겨요.</li></ol><p class="note">카카오톡 등 다른 앱 안에서 열었다면, 오른쪽 위 메뉴에서 "다른 브라우저로 열기"로 크롬에서 열어 주세요.</p>`
+   :`<ol><li>크롬·엣지 주소창 오른쪽의 <b>설치 아이콘</b>(모니터에 화살표)을 누르거나, 메뉴(⋮) → <b>앱 설치</b>를 누르세요.</li><li>바탕화면과 시작 메뉴에 "학회 활동 노트" 아이콘이 생겨요.</li></ol>`;
+  const dlg=$('#dlg');dlg.innerHTML=`<div class="dlg"><header><h4>앱 아이콘 만들기</h4><button class="btn ghost" id="xClose">닫기</button></header><div class="body">${steps}<p class="note">한 번 만들면 다음부터는 아이콘만 누르면 열리고, 인터넷이 없어도 돼요.</p></div></div>`;
+  $('#xClose').onclick=()=>dlg.close();dlg.showModal()}
 
 /* ===== 시작 ===== */
 render();
