@@ -147,6 +147,7 @@ const DEFAULT_CFG={
   positions:['회우','회원','그룹장','지구리더','지부남자부장','지역남자부장'],
   gyohak:['없음','임용','초급','중급','상급'],
   attTypes:['보성회','권창제회','좌담회','창청스'],
+  importTypes:['남자부 행사','4부 행사'],
   cfgVersion:2,
   groups:['화랑반','용두지부','태양지부','청량지부','제기지부'],
   results:['예정','참석','불참','완료'],
@@ -527,7 +528,7 @@ function viewSchedule(){const s=S.sch;if(!s.month)s.month=today().slice(0,7);
   else{const rows=list.sort((a,b)=>(a.date+(a.start||'')).localeCompare(b.date+(b.start||'')));
     body=rows.length?`<div class="wrap"><table class="stack"><thead><tr><th>날짜</th><th>시간</th><th>회합종류</th><th>행사명</th><th>장소</th><th>참석</th></tr></thead><tbody>${rows.map(x=>`<tr class="click" data-sch="${esc(x.id)}"><td>${esc(fmtD(x.date))}</td><td>${esc(x.start||'')}${x.end?'~'+esc(x.end):''}</td><td><span class="dot" style="background:${typeColor(x.type)}"></span> ${esc(x.type||'')}</td><td>${esc(x.title||'')}</td><td>${esc(x.place||'')}</td><td>${esc(x.result||'')}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">일정이 없어요</div>'}
   return`<h2>일정</h2>
-  <div class="bar"><input class="grow" id="sq" placeholder="행사명·장소·대상 검색" value="${esc(s.q)}"><button class="btn pri" data-new="schedules">일정 추가</button><button class="btn acc" id="sImg">행사표로 한꺼번에 추가</button><button class="btn" id="sEx">엑셀로 내보내기</button></div>
+  <div class="bar"><input class="grow" id="sq" placeholder="행사명·장소·대상 검색" value="${esc(s.q)}"><button class="btn pri" data-new="schedules">일정 추가</button><button class="btn acc" id="sImg">행사표 사진으로 자동 등록</button><button class="btn" id="sEx">엑셀로 내보내기</button></div>
   <div class="tabs">${types.map(t=>`<button data-tab="${esc(t)}" class="${t===s.tab?'on':''}">${t!=='전체'?`<span class="dot" style="background:${typeColor(t)}"></span>`:''}${esc(t)} <span class="note">${cnt(t)}</span></button>`).join('')}</div>
   <div class="tabs"><button data-mode="cal" class="${s.mode==='cal'?'on':''}">달력</button><button data-mode="list" class="${s.mode==='list'?'on':''}">목록</button></div>
   ${body}`}
@@ -551,11 +552,12 @@ function bindSchedule(){const s=S.sch;
 
 /* ===== 행사표 자동 인식 (사진 또는 붙여넣은 글) ===== */
 function openImport(){const dlg=$('#dlg');let files=[];
-  dlg.innerHTML=`<div class="dlg"><header><h4>행사표로 한꺼번에 추가</h4><button class="btn ghost" id="xClose">닫기</button></header>
+  dlg.innerHTML=`<div class="dlg"><header><h4>행사표 사진으로 자동 등록</h4><button class="btn ghost" id="xClose">닫기</button></header>
   <div class="body" id="imBody"><p class="note">행사표 사진을 올리거나 글로 된 일정을 붙여넣으면, 날짜·시간·장소·회합종류를 읽어 표로 정리해요. 저장 전에 확인하고 고칠 수 있어요.</p>
   <div id="imPh" class="photos" style="margin-bottom:8px"></div>
   <label class="btn" style="display:inline-flex;align-items:center" id="imPick">사진 고르기<input type="file" id="imIn" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden></label>
   <label class="f" style="margin-top:14px"><span>또는 글로 붙여넣기</span><textarea id="imTx" placeholder="예) 12/20(토) 14:00 지구 좌담회 OO회관"></textarea></label>
+  <div class="f" style="margin-bottom:14px"><span style="display:block;font-size:14px;font-weight:700;color:var(--mute);margin-bottom:4px">이 회합종류만 가져오기</span><div class="pp" id="imTy">${S.cfg.meetTypes.map(t=>`<label class="chip" style="padding:6px 12px;cursor:pointer"><input type="checkbox" value="${esc(t)}" ${(S.cfg.importTypes||[]).includes(t)?'checked':''} style="width:auto;min-height:0;margin:0 4px 0 0">${esc(t)}</label>`).join('')}</div><small class="note hint">아무것도 고르지 않으면 모든 행사를 가져와요. 고른 항목은 다음에도 기억해요.</small></div>
   <label class="f"><span>연도가 안 적혀 있으면 이 연도로 봐요</span><input id="imYr" type="number" value="${new Date().getFullYear()}" style="max-width:160px"></label>
   <p class="note" id="imMsg"></p></div>
   <footer><button class="btn" id="xCancel">취소</button><button class="btn pri" id="imGo">인식하기</button></footer></div>`;
@@ -567,6 +569,8 @@ function openImport(){const dlg=$('#dlg');let files=[];
   $('#imIn').onchange=e=>{files.push(...e.target.files);e.target.value='';drawF()};
   $('#imGo').onclick=async()=>{const tx=$('#imTx').value.trim();if(!files.length&&!tx){$('#imMsg').textContent='사진이나 글을 넣어 주세요';return}
     const yr=+$('#imYr').value||new Date().getFullYear();
+    const want=[...dlg.querySelectorAll('#imTy input:checked')].map(i=>i.value);
+    if(want.join()!==(S.cfg.importTypes||[]).join()){S.cfg.importTypes=want;saveCfg()}
     const prompt=`다음은 한국의 단체 행사표(일정표)${files.length?' 사진':''}${tx?(files.length?'과 붙여넣은 글':' 글'):''}입니다. 모든 행사를 빠짐없이 뽑아 주세요.
 규칙:
 - date는 YYYY-MM-DD. 연도가 없으면 ${yr}년으로 보세요.
@@ -581,17 +585,19 @@ ${tx?'\n붙여넣은 글:\n'+tx.slice(0,20000):''}`;
     try{const out=await AI.json(prompt,{images:files,signal:ctl.signal});
       const rows=(Array.isArray(out)?out:out?.events||[]).filter(r=>r&&typeof r==='object').map(r=>({date:String(r.date||'').slice(0,10),start:String(r.start||'').slice(0,5),end:String(r.end||'').slice(0,5),type:S.cfg.meetTypes.includes(r.type)?r.type:'기타',title:String(r.title||''),place:String(r.place||''),target:String(r.target||''),unsure:Array.isArray(r.unsure)?r.unsure.map(String):[],on:true}));
       if(!rows.length){$('#imMsg').textContent='일정을 찾지 못했어요. 더 선명한 사진이나 글로 다시 시도해 주세요';$('#imGo').disabled=false;return}
-      reviewImport(rows,files)}
+      const kept=want.length?rows.filter(r=>want.includes(r.type)):rows;
+      if(!kept.length){$('#imMsg').textContent=`행사 ${rows.length}건을 읽었지만 ${want.join('·')}에 해당하는 행사는 없었어요`;$('#imGo').disabled=false;return}
+      reviewImport(kept,files,rows.length-kept.length)}
     catch(e){$('#imGo').disabled=false;
       $('#imMsg').textContent=aiErr(e)}};
   dlg.showModal()}
 function aiErr(e){if(e?.name==='AbortError')return'';return{not_connected:'AI가 연결되어 있지 않아요',offline:'인터넷에 연결되어 있지 않아요',rate_limited:'무료 사용 한도에 걸렸어요. 잠시 후 다시 시도해 주세요',invalid_json:'결과를 정리하지 못했어요. 다시 시도해 주세요',refused:'이 내용은 처리할 수 없어요',api:'AI 오류: '+(e?.message||'')}[e?.code]??'처리하지 못했어요. 인터넷 연결을 확인해 주세요'}
-function reviewImport(rows,files){const dlg=$('#dlg');const ty=S.cfg.meetTypes;
+function reviewImport(rows,files,skipped=0){const dlg=$('#dlg');const ty=S.cfg.meetTypes;
   const cell=(r,i,k,type)=>{const u=r.unsure.includes(k)?' style="background:var(--warn)"':'';
     if(k==='type')return`<td><select data-i="${i}" data-k="type"${u}>${ty.map(t=>`<option ${t===r.type?'selected':''}>${esc(t)}</option>`).join('')}</select></td>`;
     return`<td><input data-i="${i}" data-k="${k}" type="${type||'text'}" value="${esc(r[k])}"${u}></td>`};
   dlg.innerHTML=`<div class="dlg"><header><h4>인식 결과 ${rows.length}건 확인</h4><button class="btn ghost" id="xClose">닫기</button></header>
-  <div class="body"><p class="note">노란 칸은 읽기 어려웠거나 추측한 칸이에요. 고칠 곳을 고치고, 넣지 않을 줄은 체크를 해제하세요.</p>
+  <div class="body">${skipped?`<p class="note">고른 회합종류가 아닌 행사 ${skipped}건은 뺐어요.</p>`:''}<p class="note">노란 칸은 읽기 어려웠거나 추측한 칸이에요. 고칠 곳을 고치고, 넣지 않을 줄은 체크를 해제하세요.</p>
   <div class="wrap"><table class="stack"><thead><tr><th>넣기</th><th>날짜</th><th>시작</th><th>종료</th><th>회합종류</th><th>행사명</th><th>장소</th><th>대상</th></tr></thead>
   <tbody>${rows.map((r,i)=>`<tr><td><input type="checkbox" data-i="${i}" data-k="on" checked style="width:auto;min-height:0"></td>${cell(r,i,'date','date')}${cell(r,i,'start','time')}${cell(r,i,'end','time')}${cell(r,i,'type')}${cell(r,i,'title')}${cell(r,i,'place')}${cell(r,i,'target')}</tr>`).join('')}</tbody></table></div>
   <p class="note" id="rvMsg"></p></div>
